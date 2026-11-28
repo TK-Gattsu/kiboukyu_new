@@ -39,7 +39,8 @@ const TABLES = {
   // 勤務変更（確定後の交代・振休の交換・自分の勤務の変更）。cells は [{name, date, before, after}] のJSON
   changes:  ['id', 'kind', 'requester', 'requesterId', 'partner', 'status', 'cells', 'summary', 'deviations', 'reason',
              'createdAt', 'updatedAt', 'partnerAt', 'partnerBy', 'approverAt', 'approverBy', 'rejectedBy', 'note', 'appliedAt',
-             'revertOf', 'revertedBy', 'want', 'offeredAt', 'requesterAt'],
+             'revertOf', 'revertedBy', 'want', 'offeredAt', 'requesterAt', 'label'],
+  // label＝どの勤務表（確定版の期間名）への変更か（今の勤務表と次の勤務表（仮）を同時に扱うため。古い行は空で、日付から決める）
   // want＝募集の元の内容 {date, accept, note, cells, summary} のJSON／offeredAt＝だれかが申し出た日時／requesterAt＝交代の申し出を募集した人が受けた日時
   // アプリ内のお知らせ（勤務変更の承認依頼・承認・却下・取り消しなど）。to は名前、link は開く画面
   notices:  ['id', 'to', 'at', 'text', 'link', 'changeId', 'read'],   // revertOf＝取り消す元の申請のID（承認後の取り消しの申請）／revertedBy＝取り消した申請のID
@@ -488,7 +489,8 @@ const ACTIONS = {
     if (p.forDownload) log_(me, '勤務表データの書き出し', '');
     // GASは名前が「__」で終わる項目を画面と受け渡しできないため、目印は isKinmuBackup で送る（画面側で __kinmu_backup__ に戻す）
     return { isKinmuBackup: true, schedule: state.schedule || {}, memo: state.memo || '', archive: docGet_('archive', 'archives') || [],
-             settings: state.settings || {}, rev: state.rev || 0 };
+             settings: state.settings || {}, rev: state.rev || 0,
+             flow: Object.assign(defaultWorkflow_(), docGet_('workflow') || {}).flow };
   } },
 
   // 勤務表の作成画面（勤務表作成アプリ）からの自動保存。読み込んだときの版（rev）と違えば保存しない
@@ -512,26 +514,39 @@ const ACTIONS = {
     if (!pl || !pl.period || !pl.data || !Array.isArray(pl.teams)) throw new Error('確定する内容が正しくありません。');
     const old = docGet_('confirmed');
     const sameLabel = old && old.label === pl.label;
-    const doc = Object.assign({ rev: sameLabel ? (old.rev || 1) + 1 : 1, label: String(pl.label), confirmedAt: new Date().toISOString(), by: me.name },
+    const prev = docGet_('confirmedPrev');
+    // 同じ期間の版が「前の勤務表」側にあれば（期間をまたいで確定し直したとき）、その続きの版にする
+    const base = sameLabel ? old : prev && prev.label === String(pl.label) ? prev : null;
+    const doc = Object.assign({ rev: base ? (base.rev || 1) + 1 : 1, label: String(pl.label), confirmedAt: new Date().toISOString(), by: me.name },
       confirmBody_(pl));
+    if (p.provisional) doc.provisional = true;   // 仮の確定（希望休の受付中。勤務変更も受け付ける）
+    // 別の期間を確定したら、それまでの勤務表は「前の勤務表」として残す（期間が終わるまで、見る・勤務変更ができる）
+    if (old && !sameLabel) docPut_('confirmedPrev', old);
+    else if (prev && prev.label === doc.label) docDelete_('confirmedPrev');
     docPut_('confirmed', doc);
     docPut_('confirmed:' + doc.label + ':' + doc.rev, doc, 'archives');   // 確定した版はすべて残す（実績の比較用）
-    log_(me, '勤務表の確定・配布', doc.label + ' 第' + doc.rev + '版' + (pl.warnings ? '（警告' + pl.warnings + '件が残った状態）' : ''));
-    return { rev: doc.rev, label: doc.label, confirmedAt: doc.confirmedAt };
+    if (doc.provisional) {
+      // 仮の確定では、スタッフの申請画面にも日直・夜勤・振休を見せる
+      const wf = Object.assign(defaultWorkflow_(), docGet_('workflow') || {});
+      if (!wf.published) { wf.published = true; docPut_('workflow', wf); }
+    }
+    log_(me, doc.provisional ? '勤務表の仮の確定・配布' : '勤務表の確定・配布', doc.label + ' 第' + doc.rev + '版' + (doc.provisional ? '（仮）' : '') + (pl.warnings ? '（警告' + pl.warnings + '件が残った状態）' : ''));
+    return { rev: doc.rev, label: doc.label, confirmedAt: doc.confirmedAt, provisional: !!doc.provisional };
   }) },
 
   // これから確定する内容が、今の確定版と同じかどうか（同じなら画面で確かめてから確定し直す）
   scheduleSame: { role: 'sysadmin', run: (me, p) => {
     const pl = p.payload;
-    const old = docGet_('confirmed');
-    if (!pl || !old || old.label !== String(pl.label)) return { same: false };
-    return { same: stableJson_(confirmBody_(old)) === stableJson_(confirmBody_(pl)), rev: old.rev || 1, confirmedAt: old.confirmedAt };
+    const old = pl ? confByLabel_(String(pl.label), true) : null;
+    if (!pl || !old) return { same: false };
+    return { same: stableJson_(confirmBody_(old)) === stableJson_(confirmBody_(pl)), rev: old.rev || 1, confirmedAt: old.confirmedAt, provisional: !!old.provisional };
   } },
 
   // 確定版に、確定後に承認された勤務変更を重ねた「実績」を返す（変更したマスは changed に入る）
-  scheduleView: { run: () => {
-    const doc = docGet_('confirmed');
-    if (!doc) return { confirmed: null };
+  scheduleView: { run: (me, p) => {
+    const list = activeConfs_();
+    const doc = (p && p.label ? list.find(d => d.label === String(p.label)) : null) || defaultConf_(list);
+    if (!doc) return { confirmed: null, schedules: [] };
     const act = actual_(doc);
     const dates = periodDates_(doc.period).map(d => ({ date: d, dow: dowOf_(d), rest: confRest_(doc, d), holiday: doc.holidays[d] || '' }));
     // この機能より前に確定した版には「前回繰越」が入っていないので、同じ期間の勤務表作成アプリのデータから一度だけ入れておく
@@ -539,26 +554,24 @@ const ACTIONS = {
     if (!Array.isArray(doc.prevCarry)) {
       const pc = prevCarry_(doc);
       if (pc.length) withLock_(() => {
-        const d2 = docGet_('confirmed');
-        if (d2 && d2.label === doc.label && d2.rev === doc.rev && !Array.isArray(d2.prevCarry)) { d2.prevCarry = pc; docPut_('confirmed', d2); }
+        const key = doc._key, d2 = docGet_(key);
+        if (d2 && d2.label === doc.label && d2.rev === doc.rev && !Array.isArray(d2.prevCarry)) { d2.prevCarry = pc; docPut_(key, d2); }
       });
     }
     const fs = furiState_(doc, act.data);
-    delete doc._prev;
-    return { confirmed: Object.assign({}, doc, { data: act.data }), changed: act.changed, dates: dates,
+    delete doc._prev; delete doc._key;
+    return { confirmed: Object.assign({}, doc, { data: act.data }), changed: act.changed, dates: dates, schedules: schedulesInfo_(list),
       furi: { rights: fs.rights, orphans: fs.orphans, kibouUnmatched: fs.kibouUnmatched } };
   } },
 
   // ---- 勤務変更 ----
   chgPreview: { run: (me, p) => {
-    const conf = docGet_('confirmed');
-    if (!conf) throw new Error('確定した勤務表がまだありません。');
+    const conf = confForPayload_(p);
     return buildChange_(conf, actual_(conf).data, me, p);
   } },
 
   chgCreate: { run: (me, p) => withLock_(() => {
-    const conf = docGet_('confirmed');
-    if (!conf) throw new Error('確定した勤務表がまだありません。');
+    const conf = confForPayload_(p);
     const ch = buildChange_(conf, actual_(conf).data, me, p);
     // 同じマスに承認待ちの申請があれば受け付けない（先に承認・却下・取り下げを済ませる）
     checkBusy_(ch.cells, '');
@@ -567,7 +580,7 @@ const ACTIONS = {
     const now = new Date().toISOString();
     const row = { id: Utilities.getUuid().slice(0, 8), kind: ch.kind, requester: me.name, requesterId: me.id, partner: ch.partner || '',
       status: ch.kind === 'want' ? 'recruiting' : ch.partner ? 'wait_partner' : 'wait_approver', cells: JSON.stringify(ch.cells), summary: ch.summary,
-      deviations: JSON.stringify(ch.deviations), reason: ch.deviations.length || ch.kind === 'revert' ? reason.slice(0, 500) : '', createdAt: now, updatedAt: now, revertOf: ch.revertOf || '',
+      deviations: JSON.stringify(ch.deviations), reason: ch.deviations.length || ch.kind === 'revert' ? reason.slice(0, 500) : '', createdAt: now, updatedAt: now, revertOf: ch.revertOf || '', label: conf.label,
       want: ch.want ? JSON.stringify(Object.assign({ cells: ch.cells, summary: ch.summary }, ch.want)) : '' };
     writeRow_('changes', row);
     const kl = CHANGE_KINDS[ch.kind];
@@ -636,12 +649,13 @@ const ACTIONS = {
       if (!admin && (r.requester === me.name || r.partner === me.name)) throw new Error('自分が関わる変更は、ほかの承認者かシステム管理者が承認します。');
       if (ok) {
         // 申請したときから勤務表が変わっていないか確かめてから反映する
-        const conf = docGet_('confirmed');
-        if (!conf) throw new Error('確定した勤務表がありません。');
+        const conf = confOfRow_(r);
+        if (!conf) throw new Error('この申請の勤務表（' + (r.label || '確定版') + '）が見つかりません。期間が終わっている可能性があります。');
         const act = actual_(conf).data;
         const cells = JSON.parse(r.cells);
         const stale = cells.filter(x => ((act[x.name] || {})[x.date] || '') !== x.before);
         if (stale.length) throw new Error('申請したあとに勤務表が変わったため承認できません（' + stale.map(x => x.name + ' ' + md_(x.date)).join('、') + '）。却下して、申請し直してもらってください。');
+        checkWithState_(conf, cells);   // 仮の確定のときは、勤務表の作成画面（希望休の取り込みなど）の変更とぶつからないか
         let orig = null;
         if (r.kind === 'revert') {
           orig = rows_('changes').find(x => x.id === r.revertOf);
@@ -691,14 +705,13 @@ const ACTIONS = {
   // ---- 募集（だれでも）への申し出 ----
   // 申し出る前に内容を確かめる（kind: hand＝引き受ける／swap＝自分の勤務（partnerDate）と交代する）
   chgOfferPreview: { run: (me, p) => {
-    const conf = docGet_('confirmed');
-    if (!conf) throw new Error('確定した勤務表がまだありません。');
-    return buildOffer_(conf, actual_(conf).data, findChange_(p.id), me, p);
+    const r = findChange_(p.id), conf = confOfRow_(r);
+    if (!conf) throw new Error('この募集の勤務表が見つかりません。期間が終わっている可能性があります。');
+    return buildOffer_(conf, actual_(conf).data, r, me, p);
   } },
   chgOffer: { run: (me, p) => withLock_(() => {
-    const conf = docGet_('confirmed');
-    if (!conf) throw new Error('確定した勤務表がまだありません。');
-    const r = findChange_(p.id);
+    const r = findChange_(p.id), conf = confOfRow_(r);
+    if (!conf) throw new Error('この募集の勤務表が見つかりません。期間が終わっている可能性があります。');
     const ch = buildOffer_(conf, actual_(conf).data, r, me, p);
     checkBusy_(ch.cells, r.id);
     const reason = String(p.reason || '').trim();
@@ -774,8 +787,8 @@ const ACTIONS = {
   // ---- 時間休 ----
   // 申請画面用: 勤務時間の設定・選べる時刻・自分の使用時間（確定した勤務表の期間にかかる年度ごと）
   hourlyGet: { run: me => {
-    const cfg = hourlyCfg_(), conf = docGet_('confirmed');
-    const days = conf ? periodDates_(conf.period) : [todayJst_()];
+    const cfg = hourlyCfg_(), confs = activeConfs_();
+    const days = confs.length ? [].concat.apply([], confs.map(c => periodDates_(c.period))) : [todayJst_()];
     const fys = [];
     days.forEach(d => { const f = fiscalOf_(d, cfg); if (!fys.some(x => x.fy === f.fy)) fys.push(f); });
     return Object.assign(hourlyInfo_(cfg), {
@@ -1259,8 +1272,9 @@ function confirmedList_() {
     revs[doc.label] = (revs[doc.label] || 0) + 1;
     if (!byLabel[doc.label] || Number(doc.rev) > Number(byLabel[doc.label].rev)) byLabel[doc.label] = doc;
   });
-  const cur = docGet_('confirmed');
-  if (cur && (!byLabel[cur.label] || Number(cur.rev) >= Number(byLabel[cur.label].rev))) byLabel[cur.label] = cur;
+  [docGet_('confirmed'), docGet_('confirmedPrev')].forEach(cur => {
+    if (cur && (!byLabel[cur.label] || Number(cur.rev) >= Number(byLabel[cur.label].rev))) byLabel[cur.label] = cur;
+  });
   return Object.keys(byLabel).map(k => Object.assign({ revCount: revs[k] || 1 }, byLabel[k])).sort((a, b) => a.confirmedAt < b.confirmedAt ? -1 : 1);
 }
 // 集計の本体。scope: 'fy:2026'（年度）／'label:期間名'／'all'（すべて）。空なら今日の年度（なければ最新の期間）
@@ -1396,10 +1410,10 @@ function statsBuild_(scope) {
 // 確定版に、確定後に承認された変更を順に重ねる
 function actual_(conf) {
   const data = JSON.parse(JSON.stringify(conf.data || {}));
-  const changed = {};
-  rows_('changes').filter(r => r.status === 'approved' && r.appliedAt > conf.confirmedAt)
+  const changed = {}, dset = new Set(periodDates_(conf.period));
+  rows_('changes').filter(r => r.status === 'approved' && r.appliedAt > conf.confirmedAt && (r.label ? r.label === conf.label : true))
     .sort((a, b) => a.appliedAt < b.appliedAt ? -1 : 1)
-    .forEach(r => JSON.parse(r.cells).forEach(x => {
+    .forEach(r => JSON.parse(r.cells).filter(x => dset.has(x.date)).forEach(x => {
       data[x.name] = data[x.name] || {};
       if (x.after) data[x.name][x.date] = x.after; else delete data[x.name][x.date];
       changed[x.name + '|' + x.date] = 1;
@@ -1412,6 +1426,10 @@ function applyToState_(cells) {
   if (!state) return;
   const data = state.schedule = state.schedule || {};
   const st = state.settings || {};
+  // 次の期間の作成を始めていたら、今の期間の変更は勤務表作成アプリのデータには入れない（確定版＋変更が記録になる）
+  const sset = new Set(periodDates_(st.period));
+  cells = cells.filter(x => sset.has(x.date));
+  if (!cells.length) return;
   cells.forEach(x => {
     data[x.name] = data[x.name] || {};
     if (x.after) data[x.name][x.date] = x.after; else delete data[x.name][x.date];
@@ -1621,6 +1639,8 @@ function buildChange_(conf, act, me, p) {
   const reCarry = fa.carry.filter(r => r.src === '前回繰越' && fb.rights.some(y => y.src === '前回繰越' && y.name === r.name && y.duty === r.duty && (y.at || y.kibou)));
   if (reCarry.length) throw new Error(reCarry.map(r => r.name + 'さんの前回からの繰越の振休（' + md_(r.duty) + '出勤分）').join('、') +
     'が、また次回へ繰り越しになるため申請できません。前回からの繰越の振休は、今回の期間内に必ず取ります。');
+  checkRequests_(conf, cells);
+  checkWithState_(conf, cells);
   const deviations = deviations_(conf, act, cells);
   const hcfg = hourlyCfg_();
   cells.forEach(x => {
@@ -1637,6 +1657,77 @@ function checkBusy_(cells, skipId) {
   const busy = cells.filter(x => pending.some(r => JSON.parse(r.cells).some(y => y.name === x.name && y.date === x.date)));
   if (busy.length) throw new Error(busy.map(x => x.name + 'さんの' + md_(x.date)).filter((v, i, a) => a.indexOf(v) === i).join('、') +
     'には、承認待ち（または募集中）の勤務変更があります。その申請が終わってから申請してください。');
+}
+// ---- 今の勤務表と次の勤務表（仮）を同時に扱う ----
+// 見られる確定版: 最新（confirmed）と、別の期間を確定する前の勤務表（confirmedPrev、期間が終わるまで）
+function activeConfs_() {
+  const out = [], today = todayJst_();
+  const cur = docGet_('confirmed');
+  if (cur) out.push(Object.assign({}, cur, { _key: 'confirmed' }));
+  const prev = docGet_('confirmedPrev');
+  if (prev && (!cur || prev.label !== cur.label)) {
+    const ds = periodDates_(prev.period).slice().sort();
+    if (ds.length && ds[ds.length - 1] >= today) out.push(Object.assign({}, prev, { _key: 'confirmedPrev' }));
+  }
+  return out;
+}
+// はじめに見せる勤務表: 今日を含む期間（なければ最新）
+function defaultConf_(list) {
+  const today = todayJst_();
+  return list.find(d => { const ds = periodDates_(d.period).slice().sort(); return ds.length && ds[0] <= today && today <= ds[ds.length - 1]; }) || list[0] || null;
+}
+function schedulesInfo_(list) {
+  const today = todayJst_();
+  return list.map(d => {
+    const ds = periodDates_(d.period).slice().sort();
+    return { label: d.label, rev: d.rev, provisional: !!d.provisional, from: ds[0] || '', to: ds[ds.length - 1] || '',
+      when: !ds.length ? '' : today < ds[0] ? 'next' : today > ds[ds.length - 1] ? 'past' : 'now' };
+  });
+}
+// includePast: 期間が終わった「前の勤務表」も探す（確定し直しの比較用）
+function confByLabel_(label, includePast) {
+  const d = activeConfs_().find(x => x.label === label);
+  if (d || !includePast) return d || null;
+  const prev = docGet_('confirmedPrev');
+  return prev && prev.label === label ? prev : null;
+}
+// 申請の勤務表: 承認後の取り消しは元の申請の勤務表、ほかは画面で選んでいる勤務表（指定がなければ、はじめに見せる勤務表）
+function confForPayload_(p) {
+  let conf;
+  if (p.kind === 'revert') {
+    const orig = rows_('changes').find(r => r.id === String(p.of || ''));
+    conf = orig ? confOfRow_(orig) : null;
+  } else {
+    const list = activeConfs_();
+    conf = p.label ? list.find(d => d.label === String(p.label)) : defaultConf_(list);
+  }
+  if (!conf) throw new Error(activeConfs_().length ? 'この勤務表は、期間が終わったため変更できません。' : '確定した勤務表がまだありません。');
+  return conf;
+}
+// 申請の行がどの勤務表のものか（label がない古い行は、マスの日付を含む勤務表）
+function confOfRow_(r) {
+  const list = activeConfs_();
+  if (r.label) return list.find(d => d.label === r.label) || null;
+  const cells = JSON.parse(r.cells || '[]');
+  return list.find(d => { const ds = new Set(periodDates_(d.period)); return cells.length && cells.every(x => ds.has(x.date)); }) || null;
+}
+// 取り込み前の希望休の申請（振休の移動を含む）があるマスは、勤務変更で動かさない（希望休の受付と勤務変更を同時に行うとき）
+function checkRequests_(conf, cells) {
+  const reqs = rows_('requests').filter(r => r.status === 'active');
+  if (!reqs.length) return;
+  const hit = cells.filter(x => reqs.some(r => r.name === x.name && (r.date === x.date || (r.kind === 'move' && r.fromDate === x.date))));
+  if (hit.length) throw new Error(hit.map(x => x.name + 'さんの' + md_(x.date)).filter((v, i, a) => a.indexOf(v) === i).join('、') +
+    'には、希望休（または振休の移動）の申請があります。希望休の申請を取り消すか、勤務表に取り込まれてから申請してください。');
+}
+// 仮の確定のときは、勤務表の作成画面で変わったマス（希望休の取り込み・手での修正）とぶつからないか確かめる
+function checkWithState_(conf, cells) {
+  if (!conf.provisional) return;
+  const state = docGet_('state');
+  if (!state || stableJson_((state.settings || {}).period) !== stableJson_(conf.period)) return;
+  const act = actual_(conf).data, sd = state.schedule || {};
+  const diff = cells.filter(x => ((sd[x.name] || {})[x.date] || '') !== ((act[x.name] || {})[x.date] || ''));
+  if (diff.length) throw new Error(diff.map(x => x.name + 'さんの' + md_(x.date)).filter((v, i, a) => a.indexOf(v) === i).join('、') +
+    'は、仮の勤務表を配布したあとに勤務表の作成画面で変わっています（希望休の取り込みなど）。システム管理者が確定し直してから申請してください。');
 }
 function findChange_(id) {
   const r = rows_('changes').find(x => x.id === String(id || ''));
@@ -1687,12 +1778,13 @@ function wantCandidates_(conf, act, r) {
 function wantedFor_(all, me) {
   const list = all.filter(r => r.status === 'recruiting' && r.requester !== me.name);
   if (!list.length) return [];
-  const conf = docGet_('confirmed');
-  if (!conf) return [];
-  const act = actual_(conf).data, today = todayJst_();
+  const today = todayJst_(), acts = {};
   return list.map(r => {
-    const w = JSON.parse(r.want || '{}'), o = publicChange_(r, me);
-    o.past = w.date < today;
+    const w = JSON.parse(r.want || '{}'), o = publicChange_(r, me), conf = confOfRow_(r);
+    o.past = w.date < today || !conf;
+    if (!conf) return o;
+    o.label = conf.label;
+    const act = acts[conf.label] = acts[conf.label] || actual_(conf).data;
     if (!o.past && w.accept !== 'swap') {
       try { buildOffer_(conf, act, r, me, { kind: 'hand' }); o.canHand = true; } catch (e) { o.canHand = false; o.handWhy = e.message; }
     }
@@ -1774,7 +1866,7 @@ function publicChange_(r, me) {
     deviations: JSON.parse(r.deviations || '[]'), reason: canSeeReason ? r.reason : (r.reason ? '（理由は管理者だけが見られます）' : ''),
     createdAt: r.createdAt, updatedAt: r.updatedAt, partnerAt: r.partnerAt, partnerBy: r.partnerBy, approverAt: r.approverAt,
     approverBy: r.approverBy, rejectedBy: r.rejectedBy, note: r.note, revertOf: r.revertOf || '', revertedBy: r.revertedBy || '',
-    want: want, offeredAt: r.offeredAt || '', requesterAt: r.requesterAt || '' };
+    want: want, offeredAt: r.offeredAt || '', requesterAt: r.requesterAt || '', label: r.label || '' };
 }
 
 // 勤務表（state）を保存するたびに版（rev）を1つ上げる。作成画面の自動保存が古い内容で上書きしないための目印
@@ -1809,6 +1901,13 @@ function docGet_(key, table) {
   if (mk in DOC_MEMO) return DOC_MEMO[mk];
   const parts = rows_(table).filter(r => r.key === key).sort((a, b) => Number(a.part) - Number(b.part));
   return (DOC_MEMO[mk] = parts.length ? JSON.parse(parts.map(r => r.text).join('')) : null);
+}
+function docDelete_(key, table) {
+  table = table || 'docs';
+  withLock_(() => {
+    rows_(table).filter(r => r.key === key).forEach(r => { r.key = ''; r.part = ''; r.text = ''; r.updatedAt = ''; writeRow_(table, r); });
+    DOC_MEMO[table + ':' + key] = null;
+  });
 }
 function docPut_(key, obj, table) {
   table = table || 'docs';
@@ -2003,6 +2102,11 @@ function checkRequest_(c, name, req, admin, force) {
     if (allowed.indexOf(req.type) < 0)
       return ADMIN_ONLY_TYPES.indexOf(req.type) >= 0 ? '「' + req.type + '」は本人では申請できません。システム管理者に依頼してください。' : 'この日には「' + req.type + '」は申請できません。';
   }
+  // 勤務変更の申請中（募集中を含む）のマスには申請できない（希望休の受付と勤務変更を同時に行うとき）
+  const pendCh = rows_('changes').filter(r => PENDING_STATUS.indexOf(r.status) >= 0);
+  const touch = d => pendCh.some(r => JSON.parse(r.cells || '[]').some(x => x.name === name && x.date === d));
+  if (touch(date) || (req.kind === 'move' && touch(req.fromDate)))
+    return md(touch(date) ? date : req.fromDate) + 'には、勤務変更（交代・受け渡し・募集・振休の交換など）の申請中のものがあります。その申請が終わってから申請してください。';
   // 勤務表（日直・夜勤・振休など）がすでに入っている日は選べない
   if (mine[date] && !force)
     return md(date) + 'は勤務表に' + (admin || c.wf.published ? '「' + mine[date] + '」' : '予定') + 'が入っているため申請できません。休みたい場合は勤務変更（交代）で対応します。';

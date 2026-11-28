@@ -401,6 +401,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
     <span class="hint" id="km-status">読み込み中…</span>
     <span style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;">
       <button class="btn btn-gray btn-sm" onclick="reloadKinmu()">最新の内容を読み込み直す</button>
+      <label class="hint" style="display:flex; align-items:center; gap:4px;" title="当番が先の流れで、希望休の受付の前に日直・夜勤・振休を配布し、受付中も交代などの勤務変更を受け付けるとき"><input type="checkbox" id="km-prov"> 仮の確定（希望休の受付中）</label>
       <button class="btn btn-green btn-sm" onclick="requestPublish()">確定してスタッフに配布</button>
     </span>
   </div>
@@ -431,10 +432,11 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <h2>募集中の勤務（だれでも）</h2>
       <p class="hint">ほかの人が「代わってくれる人」を募集している勤務です。引き受ける・交代するときは、申し出てください（先に申し出た1人が対象になります）。</p>
       <div id="cg-wanted"></div>
+      <p class="hint" id="cg-wanted-other"></p>
     </div>
     <div class="card">
       <h2>勤務変更・追加の申請</h2>
-      <p class="hint" id="cg-period"></p>
+      <div class="hint" id="cg-period"></div>
       <div class="kind-cards" id="cg-kinds">
         <label data-k="swap"><input type="radio" name="cg-kind" value="swap"><b>交代</b>自分の日直・夜勤・残り当番と、相手の勤務を入れ替えます（同時に入れ替わります）。相手と承認者の承認が必要です。</label>
         <label data-k="hand"><input type="radio" name="cg-kind" value="hand"><b>受け渡し</b>日直・夜勤・残り当番を、交換せずに相手にやってもらう／相手の分を引き受けます。相手と承認者の承認が必要です。</label>
@@ -551,6 +553,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>受付中は5人を超えても申請できますが、超えた日に申請している人には注意が出ます。同じ日の人どうしで相談して、取り消すか別の日に移してください。</li>
           <li>受付が終わると「調整中」になります。調整中は、5人を超えた日に申請していた人だけが、取り消し・5人未満の日への移動をできます。</li>
           <li>申請を取り消すときは、その日付を押して「取り消す」を押します。下の「自分の申請」で一覧を確認できます。</li>
+          <li>勤務変更（交代・受け渡し・募集・振休の交換など）を申請中のマスには、希望休を申請できません。反対に、希望休を申請しているマスは、勤務変更で動かせません。</li>
           <li>日直・夜勤・振休が先に決まっている場合は、その日は申請できません（灰色の表示）。振休は、移したい平日を押して「振休をこの日へ移動」を選ぶと、別の日へ移す申請ができます。</li>
         </ol>
       </details>
@@ -559,13 +562,14 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
         <ul>
           <li>メニューの「<b>勤務表を見る</b>」で、確定して配布された勤務表を見られます。「自分の勤務」はカレンダー、「全員」は一覧表です。</li>
           <li>確定後の勤務変更で変わったマスには、オレンジの枠（自分の勤務では「変更あり」）が付きます。</li>
+          <li>次の期間の勤務表が配られると、上に「今の勤務表」「次の勤務表」の切り替えが出ます。「仮」と書かれているのは、希望休の受付中の仮の勤務表です（日直・夜勤・振休は決まっていて、交代などの勤務変更もできます）。</li>
           <li>時間休は「有12-17」（12時から17時まで休み）のように表示されます。</li>
           <li>「自分の勤務」の下の「<b>あなたの振休</b>」に、振休の対象になる出勤（土日祝の日直・業務・夜勤入り・夜勤明けと前回からの繰越）ごとに、振休の日か「<b>次回へ繰越</b>」かが出ます。「全員」の下には、全員の「次回へ繰越の振休」が出ます。</li>
         </ul>
       </details>
 
       <details><summary>勤務変更・追加の申請（交代・受け渡し・募集・振休の交換・自分の勤務の変更・時間休）</summary>
-        <p>メニューの「<b>勤務変更・追加の申請</b>」で、確定した勤務表を変える申請をします。下の小さな勤務表のマスを押しても選べます。選んだら「<b>内容を確認</b>」→ 変わるマスがオレンジで表示されるので、確かめて「<b>申請する</b>」を押します。</p>
+        <p>メニューの「<b>勤務変更・追加の申請</b>」で、確定した勤務表を変える申請をします。「今の勤務表」と「次の勤務表」があるときは、上の切り替えで、どちらの勤務表への申請かを選びます。下の小さな勤務表のマスを押しても選べます。選んだら「<b>内容を確認</b>」→ 変わるマスがオレンジで表示されるので、確かめて「<b>申請する</b>」を押します。</p>
         <ul>
           <li><b>交代</b>：自分の日直・夜勤・残り当番と、相手の日直・夜勤・残り当番を同時に入れ替えます。「自分が渡す勤務」「相手」「代わりに引き受ける相手の勤務」を選びます。夜勤（入）は翌日の「明」も一緒に移ります。相手 → 承認者の順に承認されると反映されます。</li>
           <li><b>受け渡し</b>：交換ではなく、日直・夜勤・残り当番を一方へ渡します。「どちら」で「<b>やってもらう</b>」（自分の勤務を相手に渡す）か「<b>引き受ける</b>」（相手の勤務を自分がする）を選び、「相手」と勤務の日を選びます。渡した人のその日は空き（平日は勤務、土日祝は休み）になります。夜勤（入）は翌日の「明」も一緒に移ります。相手 → 承認者の順に承認されると反映されます。</li>
@@ -649,6 +653,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>期間が終わったら「実績の集計・分析」で確認・Excelに保存。</li>
         </ol>
         <p><b>当番が先</b>の場合：日直・夜勤・振休を先に作り、「仮の勤務表」を「スタッフに公開する」にしてから希望休を受け付けます。「申請の受付の分け方」で、「土日祝の×」と「平日の希望休」を2回に分けるか、1回にまとめるかを選べます（あとから変えられます）。</p>
+        <p><b>希望休の受付中も勤務変更（交代など）を受け付ける</b>場合：日直・夜勤・振休を作ったら、「勤務表の作成」で「<b>仮の確定（希望休の受付中）</b>」にチェックして「確定してスタッフに配布」を押します。スタッフは「勤務表を見る」で仮の勤務表を見られ、希望休の申請と同時に交代・受け渡し・募集・振休の交換を申請できます（希望休を申請しているマスと、勤務変更の申請中のマスは、お互いに申請できません）。希望休を取り込んだら、チェックを外して確定・配布します。今の期間の勤務表は、期間が終わるまで「今の勤務表」として見られ、勤務変更もできます。</p>
+        <p>振休を希望休より先に置くときは、「3. 振休」で出る見込みを見て「1日の休みの上限」を選びます（下げると希望休の枠が残り、次回への繰越は増えます）。</p>
       </details>
       <details><summary>スタッフ・権限の管理</summary>
         <ul>
@@ -681,6 +687,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>「<b>勤務表の作成</b>」で勤務表作成アプリが開きます。作り方はアプリ内の「📖 作り方」を見てください。変更は自動で保存されます。</li>
           <li>別の画面やほかの人の変更とぶつかったときは【更新の衝突】と出ます。「最新の内容を読み込み直す」を押して、直前の変更をもう一度行ってください。</li>
           <li>できあがったら「<b>確定してスタッフに配布</b>」。確定した版はすべて保存され、配り直すと「第2版」のように版が上がります。集計には期間ごとに最後に確定した版を使います。今配布している版とまったく同じ内容のときは、確定し直す前に確かめる画面が出ます。</li>
+          <li>「<b>仮の確定（希望休の受付中）</b>」にチェックして配布すると「仮」の版になり、希望休の受付中も勤務変更を受け付けます。仮の確定のあとに勤務表の作成画面で変えたマス（希望休の取り込みなど）は、確定し直すまで勤務変更できません。</li>
+          <li>次の期間を確定（仮を含む）しても、今の期間の勤務表は期間が終わるまで「今の勤務表」として残ります。スタッフの画面には「今の勤務表」「次の勤務表」の切り替えが出ます。</li>
         </ul>
       </details>
       <details><summary>承認・取り消しの代理</summary>
@@ -1442,8 +1450,8 @@ function renderWf() {
   tb.querySelectorAll('button[data-st]').forEach(b => { b.onclick = () => { const [id, st] = b.dataset.st.split(':'); saveWf({ status: { [id]: st } }); }; });
   tb.querySelectorAll('input[data-sc]').forEach(i => { i.onchange = () => { const [id, k] = i.dataset.sc.split(':'); saveWf({ sched: { [id]: { [k]: i.value } } }); }; });
   document.getElementById('wf-roundhint').textContent = WF.flow === 'duty_first' && WF.split
-    ? '順番: 「土日祝の×」を受け付ける → 締め切って日直・夜勤・振休を決める → 仮の勤務表を公開 → 「平日の希望休」を受け付ける'
-    : WF.flow === 'duty_first' ? '順番: 日直・夜勤・振休を決める → 仮の勤務表を公開 → 「希望休」（×と平日の希望休）を受け付ける'
+    ? '順番: 「土日祝の×」を受け付ける → 締め切って日直・夜勤・振休を決める → 仮の勤務表を公開（「勤務表の作成」で「仮の確定」にチェックして配布すると、受付中も交代などの勤務変更ができます） → 「平日の希望休」を受け付ける → 取り込み → 確定・配布'
+    : WF.flow === 'duty_first' ? '順番: 日直・夜勤・振休を決める → 仮の勤務表を公開（「勤務表の作成」で「仮の確定」にチェックして配布すると、受付中も交代などの勤務変更ができます） → 「希望休」（×と平日の希望休）を受け付ける → 取り込み → 確定・配布'
     : '順番: 「希望休」を受け付ける → 締め切って勤務表に取り込む → 日直・夜勤・振休を決める';
   document.getElementById('wf-roundhint').textContent += '。受付期間と調整期間の日付を入れると、その日付で自動的に「受付中 → 調整中 → 締め切り」に切り替わります（今日 ' + md(WF.today) + '）。' +
     '受付中は5人を超えても申請でき、超えた日に申請している人の画面に注意が出ます。調整中は、超えた日に申請していた人だけが、取り消しや5人未満の日への移動をできます。';
@@ -1602,7 +1610,7 @@ function backupToServer(b) {
 }
 function backupFromServer(b) {
   const o = Object.assign({}, b);
-  delete o.isKinmuBackup; delete o.rev; o.__kinmu_backup__ = 1;
+  delete o.isKinmuBackup; delete o.rev; delete o.flow; o.__kinmu_backup__ = 1;
   return o;
 }
 
@@ -1630,7 +1638,7 @@ async function kinmuLoad() {
   try {
     const b = await call('stateExport', {});
     KM.rev = b.rev;
-    kmFrame().contentWindow.postMessage({ type: 'kinmu-load', backup: backupFromServer(b) }, KINMU_ORIGIN);
+    kmFrame().contentWindow.postMessage({ type: 'kinmu-load', backup: backupFromServer(b), flow: b.flow || '' }, KINMU_ORIGIN);
   } catch (e) { kmStatus('読み込めませんでした: ' + e.message, true); }
 }
 function kinmuFlush() {
@@ -1678,16 +1686,21 @@ function requestPublish() {
 }
 async function confirmPublish(pl) {
   let same = null;
+  const prov = document.getElementById('km-prov').checked;
   try { same = await call('scheduleSame', { payload: pl }); } catch (e) { alert(e.message); return; }
-  if (same.same) {
+  if (prov) {
+    if (!confirm('「' + pl.label + '」を【仮の確定】として配布します。\n\n・スタッフは「勤務表を見る」で仮の勤務表（日直・夜勤・振休）を見られます。\n・希望休の申請画面にも日直・夜勤・振休が表示されます。\n・希望休の受付中も、交代・受け渡し・募集・振休の交換などの勤務変更を受け付けます（希望休を申請しているマスと、勤務変更の申請中のマスは、お互いに申請できません）。\n・今の期間の勤務表は、期間が終わるまで「今の勤務表」として見られ、勤務変更もできます。\n・希望休を勤務表に取り込んだら、「仮の確定」のチェックを外して、あらためて確定・配布してください。' +
+      (pl.warnings ? '\n\n⚠ 赤い警告が ' + pl.warnings + '件残っています。' : '') + '\n\nよろしいですか？')) return;
+  } else if (same.same && !same.provisional) {
     if (!confirm('⚠ 今配布している「' + pl.label + '」第' + same.rev + '版（' + fmtDateTime(same.confirmedAt) + ' 確定）と、まったく同じ内容です。\n\n' +
       '確定し直すと、中身は同じまま「第' + (same.rev + 1) + '版」になります。勤務表を直していないなら、確定し直す必要はありません。\n\n' +
       'それでも確定し直しますか？')) return;
   } else if (!confirm('「' + pl.label + '」をこの内容で確定し、スタッフに配布します。\n\n・スタッフは「勤務表を見る」で確認できるようになります。\n・あとで直して、もう一度配布することもできます（第2版・第3版として残ります）。' +
     (pl.warnings ? '\n\n⚠ 赤い警告が ' + pl.warnings + '件残っています。' : '') + '\n\nよろしいですか？')) return;
   try {
-    const r = await call('scheduleConfirm', { payload: pl });
-    alert('「' + r.label + '」を第' + r.rev + '版として確定し、配布しました。');
+    const r = await call('scheduleConfirm', { payload: pl, provisional: prov });
+    alert('「' + r.label + '」を第' + r.rev + '版として' + (r.provisional ? '仮の確定をして' : '確定し、') + '配布しました。');
+    document.getElementById('km-prov').checked = false;
   } catch (e) { alert(e.message); }
 }
 window.addEventListener('message', ev => {
@@ -1704,10 +1717,24 @@ window.addEventListener('beforeunload', e => { if (KM.saving || KM.pending) { e.
 /* ============================================================
    勤務表を見る（確定版）
    ============================================================ */
-let SV = null, SC_MONTH = null, SC_MODE = 'me';
-async function loadScheduleView() {
+let SV = null, SC_MONTH = null, SC_MODE = 'me', SC_LABEL = '';
+// 今の勤務表と次の勤務表（仮）があるときの切り替えボタン（sv.schedules）と、仮の勤務表の説明
+function schedSwitch(sv, onPick) {
+  const list = (sv && sv.schedules) || [];
+  if (list.length < 2) return '';
+  const id = 'sw' + Math.random().toString(36).slice(2, 8);
+  setTimeout(() => { document.querySelectorAll('#' + id + ' button').forEach(b => { b.onclick = () => onPick(b.dataset.l); }); }, 0);
+  return '<div class="toolbar" style="margin:4px 0 8px;"><span class="seg" id="' + id + '">' + list.map(x =>
+    '<button data-l="' + esc(x.label) + '" class="' + (sv.confirmed && x.label === sv.confirmed.label ? 'on' : '') + '">' +
+    esc(md(x.from) + '〜' + md(x.to)) + '（' + (x.provisional ? '仮・' : '') + (x.when === 'now' ? '今の勤務表' : x.when === 'next' ? '次の勤務表' : '終わった期間') + '）</button>').join('') + '</span></div>';
+}
+function provisionalNote(c) {
+  return c && c.provisional ? '<p class="notice" style="margin:6px 0;">これは<b>仮の勤務表</b>です（希望休の受付中）。日直・夜勤・振休は決まっていて、交代などの勤務変更もできます。希望休を取り込んだあと、確定版が配布されます。</p>' : '';
+}
+async function loadScheduleView(label) {
+  if (label !== undefined) SC_LABEL = label;
   document.getElementById('sc-head').innerHTML = '<p class="hint">読み込み中…</p>';
-  try { SV = await call('scheduleView'); renderSchedule(); }
+  try { SV = await call('scheduleView', { label: SC_LABEL }); renderSchedule(); }
   catch (e) { document.getElementById('sc-head').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
 }
 function setScMode(m) { SC_MODE = m; renderSchedule(); }
@@ -1726,7 +1753,8 @@ function renderSchedule() {
     return;
   }
   const c = SV.confirmed;
-  head.innerHTML = '<p><b>' + esc(c.label) + '</b>　第' + c.rev + '版 <span class="hint">（' + esc(fmtDateTime(c.confirmedAt)) + ' 確定）</span></p>';
+  head.innerHTML = schedSwitch(SV, l => { SC_MONTH = null; loadScheduleView(l); }) +
+    '<p><b>' + esc(c.label) + '</b>　第' + c.rev + '版' + (c.provisional ? '（仮）' : '') + ' <span class="hint">（' + esc(fmtDateTime(c.confirmedAt)) + (c.provisional ? ' 仮の確定' : ' 確定') + '）</span></p>' + provisionalNote(c);
   const keys = monthKeys(SV.dates);
   if (!SC_MONTH || keys.indexOf(SC_MONTH) < 0) SC_MONTH = keys[0];
   monthTabs('sc-tabs', keys, SC_MONTH, k => { SC_MONTH = k; renderSchedule(); });
@@ -1818,6 +1846,7 @@ function furiAllHtml(sv) {
    ============================================================ */
 /* 申請・承認の画面の小さな勤務表（cells＝申請の中身 [{name,date,before,after}] を重ねて表示） */
 let CHG_SV = null;   // 勤務表（確定版＋承認済みの変更）
+let SV_CACHE = {};   // ほかの期間の勤務表（申請の一覧で、その申請の勤務表を表示するため）
 const DAY_CAP_C = 5;
 function gridMark(mk) { return mk ? (isHourlyC(mk) ? mk : mk.length > 3 ? '振' : mk) : ''; }
 // 表のマスの中身（時間休は「有」と時刻を2段で小さく）
@@ -1871,16 +1900,19 @@ function carryOptions(sv, n) {
   return list.length ? '<optgroup label="次回へ繰越（日が決まっていない振休）">' + list.map(r => '<option value="carry:' + r.duty + '">繰越　' + esc(carryText(r)) + '</option>').join('') + '</optgroup>' : '';
 }
 let CG_FURI_MODE = '';   // 交代・受け渡しで振休も移るときの扱い（give＝相手に渡す／carry＝取りやめて次回へ繰越）
-async function loadChg() {
+let CG_LABEL = '';
+async function loadChg(label) {
+  if (label !== undefined) { CG_LABEL = label; CG_KIND = null; }
   document.getElementById('cg-period').textContent = '読み込み中…';
   try {
-    const [sv, list, hourly] = await Promise.all([call('scheduleView'), call('chgList'), call('hourlyGet')]);
+    const [sv, list, hourly] = await Promise.all([call('scheduleView', { label: CG_LABEL }), call('chgList'), call('hourlyGet')]);
     CG = { sv: sv, list: list, hourly: hourly }; CHG_SV = sv; CGG.month = null; CGG.cells = null; CGG.all = false;
     if (!sv.confirmed) {
       document.getElementById('cg-period').textContent = 'まだ確定・配布された勤務表がないため、勤務変更は申請できません。';
       document.getElementById('cg-kinds').style.display = 'none';
     } else {
-      document.getElementById('cg-period').textContent = '対象: ' + sv.confirmed.label + '（第' + sv.confirmed.rev + '版に、承認済みの変更を反映した勤務表）';
+      document.getElementById('cg-period').innerHTML = schedSwitch(sv, l => loadChg(l)) +
+        esc('対象: ' + sv.confirmed.label + '（第' + sv.confirmed.rev + '版' + (sv.confirmed.provisional ? '・仮' : '') + 'に、承認済みの変更を反映した勤務表）') + provisionalNote(sv.confirmed);
       document.getElementById('cg-kinds').style.display = '';
     }
     document.querySelectorAll('input[name=cg-kind]').forEach(r => { r.onchange = () => { CG_KIND = r.value; renderChgForm(); }; r.checked = r.value === CG_KIND; });
@@ -2037,11 +2069,15 @@ function syncHourlyForm() {
       : esc(fs.value + '〜' + ts.value) + ' を休む：<span style="color:var(--green);">' + h + '時間</span>　<span class="hint">勤務表の表示「' + esc(mk) + '」</span>' + (mk === cur ? ' <span class="err">（今と同じです）</span>' : '');
   }
 }
+function chgLabel() { return CG && CG.sv.confirmed ? CG.sv.confirmed.label : ''; }
 function chgPayload() {
+  const o = chgPayload0(); if (!o.label) o.label = chgLabel(); return o;
+}
+function chgPayload0() {
   const v = id => (document.getElementById(id) || {}).value || '';
   if (CG_KIND === 'swap') return { kind: 'swap', partner: v('cg-partner'), myDate: v('cg-my'), partnerDate: v('cg-pd'), furiMode: CG_FURI_MODE };
   if (CG_KIND === 'hand') return { kind: 'hand', dir: v('cg-dir'), partner: v('cg-partner'), date: v('cg-hd'), furiMode: CG_FURI_MODE };
-  if (CG_KIND === 'want') return { kind: 'want', date: v('cg-my'), accept: v('cg-acc'), note: v('cg-wnote') };
+  if (CG_KIND === 'want') return { kind: 'want', label: chgLabel(), date: v('cg-my'), accept: v('cg-acc'), note: v('cg-wnote') };
   if (CG_KIND === 'furi') return { kind: 'furi', partner: v('cg-partner'), myDate: v('cg-my'), partnerDate: v('cg-pd') };
   if (CG_KIND === 'hourly') return { kind: 'hourly', date: v('cg-date'), way: v('cg-way'), from: v('cg-hfrom'), to: v('cg-hto'), brk: Number(v('cg-hbrk') || 0) };
   return { kind: 'self', date: v('cg-date'), mark: v('cg-mark') };
@@ -2096,8 +2132,13 @@ function wantCellsText(cells) { return (cells || []).map(x => mdw(x.date) + ' ' 
 let OF = null;   // 申し出の内容 {id, kind, partnerDate, furiMode}
 function renderWanted(list) {
   const card = document.getElementById('cg-wanted-card'), el = document.getElementById('cg-wanted');
-  const open = (list || []).filter(c => !c.past);
-  card.style.display = open.length && CG.sv.confirmed ? '' : 'none';
+  const all = (list || []).filter(c => !c.past);
+  const open = all.filter(c => !CG.sv.confirmed || !c.label || c.label === CG.sv.confirmed.label);
+  const other = all.length - open.length;
+  if (other && CG.sv.confirmed) setTimeout(() => {
+    const h = document.getElementById('cg-wanted-other'); if (h) h.textContent = 'もう一方の勤務表にも募集が ' + other + '件あります（上の切り替えで選ぶと表示されます）。';
+  }, 0);
+  card.style.display = (open.length || other) && CG.sv.confirmed ? '' : 'none';
   if (!open.length || !CG.sv.confirmed) { el.innerHTML = ''; return; }
   const me = ME.name, myDuties = CG.sv.dates.filter(d => SWAP_DUTIES_C.indexOf(cellOf(me, d.date)) >= 0);
   el.innerHTML = open.map(c => {
@@ -2249,7 +2290,8 @@ function renderChgList(elId, list, mode) {
     if (canPartner || canApprove)
       act = '<button class="btn btn-green btn-sm" data-ok="' + c.id + '">' + (canPartner && mode === 'adm' ? '受け手の代わりに承認' : '承認する') + '</button> <button class="btn btn-red btn-sm" data-ng="' + c.id + '">却下する</button>';
     return '<div class="chg-card"><div class="top"><b>' + esc(c.kindLabel) + '</b><span class="pill ' + c.status + '">' + esc(c.statusLabel) + '</span>' +
-      (c.revertedBy ? '<span class="pill withdrawn">取り消し済み</span>' : '') + (c.offeredAt ? '<span class="pill recruiting">募集への申し出</span>' : '') + '<span>' + esc(c.summary) + '</span></div>' +
+      (c.revertedBy ? '<span class="pill withdrawn">取り消し済み</span>' : '') + (c.offeredAt ? '<span class="pill recruiting">募集への申し出</span>' : '') + '<span>' + esc(c.summary) + '</span>' +
+      (c.label && CHG_SV && (CHG_SV.schedules || []).length > 1 ? '<span class="hint">（' + esc(c.label) + '）</span>' : '') + '</div>' +
       (c.kind === 'want' ? '<div>対象：' + esc(wantCellsText(c.cells)) + '（' + esc((c.want && c.want.acceptLabel) || '') + '）</div>' : cellsTable(c.cells)) +
       (c.want && c.want.note ? '<div class="reason">ひとこと：' + esc(c.want.note) + '</div>' : '') +
       (CHG_SV && CHG_SV.confirmed && c.kind !== 'want' ? '<button class="btn btn-gray btn-sm" data-mg="' + c.id + '">勤務表で確認 ▼</button><div class="mg-box" id="mg-' + c.id + '" style="display:none;"></div>' : '') +
@@ -2257,12 +2299,17 @@ function renderChgList(elId, list, mode) {
       (c.reason ? '<div class="reason">理由：' + esc(c.reason) + '</div>' : '') +
       '<div class="hint">' + steps.join(' → ') + '</div>' + (act ? '<div style="margin-top:6px;">' + act + '</div>' : '') + '</div>';
   }).join('');
-  el.querySelectorAll('button[data-mg]').forEach(b => { b.onclick = () => {
+  el.querySelectorAll('button[data-mg]').forEach(b => { b.onclick = async () => {
     const box = document.getElementById('mg-' + b.dataset.mg), c = list.find(x => x.id === b.dataset.mg);
     const open = box.style.display === 'none';
     if (open && !box.innerHTML) {
       const names = c.cells.map(x => x.name).filter((v, i, a) => a.indexOf(v) === i);
-      box.innerHTML = monthsOfCells(c.cells).map(m => miniGrid(CHG_SV, names, m, { cells: c.cells })).join('') +
+      let sv = CHG_SV;
+      if (c.label && sv && sv.confirmed && c.label !== sv.confirmed.label) {
+        try { sv = SV_CACHE[c.label] = SV_CACHE[c.label] || await call('scheduleView', { label: c.label }); } catch (e) { box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+      }
+      if (!sv || !sv.confirmed || (c.label && sv.confirmed.label !== c.label)) { box.innerHTML = '<p class="hint">この申請の勤務表は、期間が終わったため表示できません。</p>'; box.style.display = ''; return; }
+      box.innerHTML = monthsOfCells(c.cells).map(m => miniGrid(sv, names, m, { cells: c.cells })).join('') +
         '<p class="hint" style="margin:4px 0 0;">オレンジのマスが変わるところです（上の小さな字が変更前）。最後の行は平日の休み人数（変わる日は 変更前→変更後）です。</p>';
     }
     box.style.display = open ? '' : 'none';
@@ -2548,7 +2595,7 @@ function resetViews() {
   VIEWS.forEach(v => { if (v !== 'login' && VIEW_TEMPLATES[v] !== undefined) document.getElementById('v-' + v).innerHTML = VIEW_TEMPLATES[v]; });
   ['pk-body', 'pw-list'].forEach(id => { document.getElementById(id).innerHTML = ''; });
   ['pick-modal', 'pw-modal', 'user-modal', 'bulk-modal'].forEach(closeModal);
-  CHG_SV = null; CGG.month = null; CGG.cells = null; CGG.all = false;
+  CHG_SV = null; SV_CACHE = {}; SC_LABEL = ''; CG_LABEL = ''; CGG.month = null; CGG.cells = null; CGG.all = false;
   USERS = []; RV = null; AV = null; _eff = null; WF = null; SV = null; CG = null; CG_KIND = null; CG_PAYLOAD = null; CA_LIST = []; PICK = null;
   RQ_MONTH = null; RA_MONTH = null; SC_MONTH = null; SC_MODE = 'me'; CA_FILTER = 'wait'; NTC_ALL = false; ST = null; ST_TAB = 'overview'; ST_SORT = null; MS = null;
 }

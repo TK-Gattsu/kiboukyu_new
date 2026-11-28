@@ -43,6 +43,10 @@ Tab contents are rebuilt dynamically by `rebuildStaffPanel()` and `rebuildAdminP
 
 **Holiday data:** Built-in `HOLIDAYS_BUILTIN` constant covers 2025–2027. No dynamic holiday fetching.
 
+## 勤務表作成アプリ（`勤務表作成アプリ.html`）の振休の上限
+
+「3. 振休」は `assignFurikyu()` が見込みの画面（`furi-modal`）を出し、`furiForecast(cap)` がデータを変えずに上限5〜2人ごとの「置ける振休・次回へ繰越・残る平日の空き」を試す。選んだ上限は `FURI_DAY_CAP`（設定 `furi_day_cap`）として `doAssignFurikyu(cap)` が使う（夜勤明けの「振」の充当は枠を使わない）。統合アプリから開いたときは `kinmu-load` の `flow` を `EMBED_FLOW` に入れ、当番が先なら希望休の枠を残す説明を出す。
+
 ## 勤務表作成アプリ（`勤務表作成アプリ.html`）の作り方ガイド
 
 アプリ内の「📖 作り方」ガイド（`GUIDE_UPDATES` と `guideHtml()`）は、ユーザーが手順を確認する唯一のマニュアル。
@@ -62,6 +66,8 @@ Tab contents are rebuilt dynamically by `rebuildStaffPanel()` and `rebuildAdminP
 - 受付の状態: 受付前 → 受付中 → 調整中 → 締め切り。受付ごとの受付期間（openFrom〜openTo）と調整期間の終わり（adjustTo）を入れると日本時間の日付で自動的に切り替わる（`statusByDate_`）。手動で切り替えると `workflow.status` に保持され、「日付どおり」で解除
 - 申請のきまり（`checkRequest_`）: 受付中・調整中の日だけ／勤務表に何か入っている日は不可／受付中は平日5人を超えても申請でき、超過日（`overDays_`、取り込み前の申請と振休の移動も重ねて数える）に申請している人の画面とメニューに注意を出す（ほかの申請者は名前だけ見せ、種類は見せない）／調整中は、調整期間に入った時点の当該者（`workflow.involved`）だけが変更でき、新しく休みを入れるのは5人未満の日だけ／当番が先では「振◆」の代わりに日付つき振休の移動。システム管理者は代理入力と勤務表との重なりを超えた入力（force）ができる
 - 勤務表の作成: 統合アプリの「勤務表の作成」は、GitHub Pages の `勤務表作成アプリ.html?embed=1` を iframe で開く（開発時は `KINMU_APP_URL_OVERRIDE` で手元のファイル）。やりとりは postMessage（親→子: `kinmu-load`／`kinmu-flush`／`kinmu-publish-request`、子→親: `kinmu-ready`／`kinmu-loaded`／`kinmu-save`／`kinmu-publish`）。子は `kinmu-load` を受け取るまで送り返さない。保存は `stateSave` で、`state.rev`（`saveState_` が保存のたびに上げる版）が読み込み時と違えば【更新の衝突】として拒否し、親が最新を読み直す。勤務表作成アプリ側の改修は push すれば統合アプリにも反映される（GASへの貼り直し不要）
+- 今の勤務表と次の勤務表（仮）: 別の期間を確定すると、それまでの確定版は docs の `confirmedPrev` に移り、期間が終わるまで見る・勤務変更ができる（`activeConfs_`、はじめに見せるのは今日を含む期間 `defaultConf_`、画面の切り替えは `schedules`＝`schedulesInfo_`）。`scheduleView`・`chgPreview`・`chgCreate` は `label` で勤務表を選び、changes の行に `label` を残す（古い行は日付から `confOfRow_`）。`actual_` はその勤務表の変更・期間内の日だけを重ね、`applyToState_` は勤務表作成アプリの期間内の日だけ反映する
+- 仮の確定（`scheduleConfirm` の `provisional`、「勤務表の作成」の「仮の確定（希望休の受付中）」）: 当番が先の流れで、日直・夜勤・振休を配布して希望休の受付中も勤務変更を受け付ける。仮の確定で wf.published も true にする。希望休の申請と勤務変更は同じマスでぶつからないよう、`checkRequest_` は申請中の勤務変更（`PENDING_STATUS`）があるマスを、`checkRequests_` は取り込み前の希望休・振休の移動があるマスを拒む。仮の版では `checkWithState_` が勤務表作成アプリのデータと実績が食い違うマス（取り込み・手での修正）の変更を拒む（確定し直すまで）。取り込んだら仮でない確定・配布をする
 - 確定・配布: 子の `buildPublishPayload()`（期間・チーム・期間内の勤務・事務連絡・祝日・日直班・長期休暇）を `scheduleConfirm` で `docs` の `confirmed` に保存し、版ごとに `archives` にも残す。スタッフは `scheduleView` で見る。確定の前に `scheduleSame` で今の確定版と中身（`confirmBody_` を `stableJson_` で比べる）が同じか調べ、同じなら「同じ内容です。それでも確定し直しますか？」と確かめる
 - 勤務変更（`changes` シート）: 種類は swap（交代＝自分が渡す勤務 myDate と相手から引き受ける勤務 partnerDate を同時に入れ替え。対象は日直・夜勤・残り当番で、入は翌日の明も一緒。受け取る側はその日が空いていること）／hand（受け渡し＝交換せずに一方へ渡す。dir give＝自分の勤務を相手にやってもらう、take＝相手の勤務を引き受ける。渡した人のマスは空きになる）／furi（振休の交換＝2人の日付つき振休の日を入れ替え。片方は `carry:出勤日`＝次回へ繰越の振休でもよく、そのときは繰越の人がその日に振休を取り、もう一方の振休が繰越になる）／self（自分の勤務の変更＝勤務・有・夏・特・業・出・研・× の間で変更。振休は変えられない＝振休は原則「振休の交換」だけで動かす、ユーザーの指示）。前回繰越の振休がまた次回へ繰越になる変更は、種類を問わず buildChange_ がエラーにする（条件外ではなく不可、ユーザーの指示）。
 - 募集（kind `want`、相手を決めない交代・引き受け）: 自分の日直・夜勤・残り当番（夜勤は明も）について、accept（any＝どちらでも／hand＝引き受け／swap＝交代）とひとこと（全員に見える）で全員に募集。status `recruiting`（募集中）、元の内容は `want` 列（cells・summary も）に残す。お知らせは `wantCandidates_`（同じ種類の勤務がある・その日が空いている・IDのある人）へ。ほかの人は「募集中の勤務（だれでも）」（`wantedFor_`、引き受けの可否も返す）から `chgOffer` で申し出る（`buildOffer_` が募集した人の hand give／swap として buildChange_ で組み立てる）。引き受け→そのまま wait_approver、交代→`wait_requester`（募集した人が受ける＝wait_approver／断る＝`resetWant_` で募集中に戻す）。申し出た人は承認者の承認前なら `chgOfferCancel` で取り消せる（募集中に戻る）。先に申し出た1人だけが対象。終わっていない申請（`PENDING_STATUS`＝募集中・確認待ちを含む）と同じマスには申請できない（`checkBusy_`）

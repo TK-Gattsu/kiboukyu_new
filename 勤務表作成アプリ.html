@@ -439,6 +439,17 @@ body.embedded .embedded-only { display: inline; }
   </div>
 </div>
 
+<div id="furi-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:200;" onclick="if(event.target===this)closeFuriModal()">
+  <div class="leave-box" style="max-width:720px;">
+    <h3>3. 振休の配置</h3>
+    <div id="furi-modal-body"></div>
+    <div style="margin-top:12px; text-align:right;">
+      <button class="btn btn-sm" onclick="closeFuriModal()">やめる</button>
+      <button class="btn btn-primary btn-sm" onclick="runAssignFurikyu()">選んだ上限で振休を置く</button>
+    </div>
+  </div>
+</div>
+
 <div id="carry-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:200;" onclick="if(event.target===this)closeCarryModal()">
   <div class="leave-box" style="max-width:620px;">
     <h3>振休繰越管理</h3>
@@ -1481,7 +1492,7 @@ function renderLegend() {
   }
 }
 
-const APP_VERSION = "v8.20";
+const APP_VERSION = "v8.21";
 function renderHeaderInfo() {
   document.getElementById("app-subtitle").textContent =
     `${periodLabel(PERIOD)}｜日直・夜勤・振休・残り当番｜${APP_VERSION}`;
@@ -1878,7 +1889,7 @@ function collectSettings() {
     participation: PARTICIPATION, night_conds: NIGHT_CONDS, zan_conds: ZAN_CONDS,
     ng_pairs: NG_PAIRS, events_fixed: EVENTS_FIXED, events_text: EVENTS_TEXT,
     event_moves: EVENT_MOVES, event_cancels: EVENT_CANCELS, groups: GROUPS, must_days: MUST_DAYS,
-    custom_holidays: [...CUSTOM_HOLIDAYS], prev_carryover: PREV_CARRY,
+    custom_holidays: [...CUSTOM_HOLIDAYS], prev_carryover: PREV_CARRY, furi_day_cap: FURI_DAY_CAP,
     leaves: LEAVES, carry: [...CARRY_SET],
     period: PERIOD, cycle_start: CYCLE_START_IDX, prev_night: PREV_NIGHT, prev_lastin: PREV_LASTIN,
     teams: TEAMS, managers: [...MANAGERS],
@@ -1901,6 +1912,7 @@ function applySettings(s) {
   if (s.must_days) { MUST_DAYS = s.must_days; saveJson("kinmu_must_days", MUST_DAYS); }
   if (s.custom_holidays) { CUSTOM_HOLIDAYS = new Set(s.custom_holidays); saveCustomHolidays(); }
   if (s.prev_carryover) { PREV_CARRY = s.prev_carryover; saveJson("kinmu_prev_carryover", PREV_CARRY); }
+  if (s.furi_day_cap !== undefined) { FURI_DAY_CAP = Number(s.furi_day_cap) || MAX_YASUMI_PER_DAY; saveJson("kinmu_furi_day_cap", FURI_DAY_CAP); }
   if (s.leaves) { LEAVES = s.leaves; saveLeaves(); }
   if (s.carry) { CARRY_SET = new Set(s.carry); saveCarrySet(); }
   if (s.period) { PERIOD = s.period; savePeriod(); TABS = buildTabs(); currentTab = String(PERIOD.months[0]); }
@@ -2322,6 +2334,9 @@ const DEFAULT_PREV_CARRYOVER = [
   {name:"北原", duty:"2026-09-27"}, {name:"丸岡", duty:"2026-09-27"}, {name:"山田", duty:"2026-09-27"},
 ];
 let PREV_CARRY = loadJson("kinmu_prev_carryover", DEFAULT_PREV_CARRYOVER);
+// 振休を置くときの1日の休みの上限（希望休の前に振休を置くとき、希望休の枠を残すために下げる）
+let FURI_DAY_CAP = Number(loadJson("kinmu_furi_day_cap", MAX_YASUMI_PER_DAY)) || MAX_YASUMI_PER_DAY;
+let EMBED_FLOW = "";   // 統合アプリの中で開いたときの作成の流れ（request_first／duty_first）
 function removePlacementFor(name, duty) {
   // 配置済みの振休（ラベル付き振）を取り消す（夜勤明け充当分は「振」に戻す）
   const fi = FURIKYU_AUTO.findIndex(f => f.name === name && f.duty === duty);
@@ -2437,7 +2452,8 @@ function computeFurikyuState() {
   return { duties, pending, carried, unmatchedKibou, kibouMap };
 }
 
-function doAssignFurikyu() {
+function doAssignFurikyu(cap) {
+  const dayCap = Math.min(MAX_YASUMI_PER_DAY, Number(cap) || FURI_DAY_CAP || MAX_YASUMI_PER_DAY);
   doClearFurikyu();
   const dates = allPeriodDates();
   const inPeriodSet = new Set(dates);
@@ -2478,7 +2494,7 @@ function doAssignFurikyu() {
     }
     // 2) 平日の空き枠に、古い出勤分から順に置く
     if (isRestDay(iso)) continue;
-    let room = MAX_YASUMI_PER_DAY - countYasumi(iso);
+    let room = dayCap - countYasumi(iso);
     for (const it of items) {
       if (room <= 0) break;
       if (!usable(it, iso) || !freeCell(it.name, iso) || restBlocked(it.name, iso) || allHandsEvent(it.name, iso)) continue;
@@ -2499,10 +2515,60 @@ function doAssignFurikyu() {
   saveNightAuto(); saveFurikyuAuto(); saveSchedule(); render();
   return { lateViolations, carryNext, unmatchedKibou: st.unmatchedKibou, prevPlaced, prevFailed, wait };
 }
+// 振休を置いたらどうなるかを、データを変えずに試す（上限ごとの見込み）
+function furiForecast(cap) {
+  const keep = { data: JSON.stringify(DATA), auto: JSON.stringify(FURIKYU_AUTO), night: JSON.stringify(NIGHT_AUTO) };
+  const fns = [saveNightAuto, saveFurikyuAuto, saveSchedule, render];
+  saveNightAuto = saveFurikyuAuto = saveSchedule = render = () => {};
+  try {
+    const r = doAssignFurikyu(cap);
+    const wk = allPeriodDates().filter(d => !isRestDay(d));
+    const room = wk.reduce((a, d) => a + Math.max(0, MAX_YASUMI_PER_DAY - countYasumi(d)), 0);
+    const full = wk.filter(d => countYasumi(d) >= MAX_YASUMI_PER_DAY).length;
+    return { carry: r.carryNext.length, prevFailed: r.prevFailed.length, wait: r.wait, room, full };
+  } finally {
+    DATA = JSON.parse(keep.data); FURIKYU_AUTO = JSON.parse(keep.auto); NIGHT_AUTO = JSON.parse(keep.night);
+    [saveNightAuto, saveFurikyuAuto, saveSchedule, render] = fns;
+  }
+}
 function assignFurikyu() {
-  if (!confirm("配置済みの振休（ラベル付き振）をクリアして配置し直します。よろしいですか？\n（振◆・申請・日直・夜勤・繰越指定は変更されません）")) return;
+  const st = computeFurikyuState();
+  const wk = allPeriodDates().filter(d => !isRestDay(d));
+  // 振休を除いた今の平日の休み（希望休・出張など）
+  let other = 0;
+  let kibouN = 0;   // 希望休（有・夏・特・振◆）がもう入っているか
+  for (const n of STAFF) for (const d of wk) {
+    const mk = (DATA[n] || {})[d];
+    if (isCountMark(mk) && !labelToDuty(mk) && mk !== "振") other++;
+    if (["有", "夏", "特"].includes(mk) || (mk || "").endsWith("振◆")) kibouN++;
+  }
+  const nPrev = st.duties.filter(d => d.src === "前回繰越").length;
+  const caps = []; for (let c = MAX_YASUMI_PER_DAY; c >= 2; c--) caps.push(c);
+  const rows = caps.map(c => {
+    const f = furiForecast(c);
+    return `<tr><td style="text-align:center;"><label><input type="radio" name="fc-cap" value="${c}" ${c === Math.min(FURI_DAY_CAP, MAX_YASUMI_PER_DAY) ? "checked" : ""}> ${c}人まで</label></td>` +
+      `<td>${st.duties.length - f.carry}件</td><td style="${f.carry ? "color:#CC0000;font-weight:bold;" : ""}">${f.carry}件${f.prevFailed ? `<br><span style="font-size:10px;">（前回繰越 ${f.prevFailed}件を含む）</span>` : ""}</td>` +
+      `<td>${f.room}人分</td><td>${f.full}日／${wk.length}日</td><td>${f.wait ? `平均${f.wait.avg}日・最長${f.wait.max}日` : "-"}</td></tr>`;
+  }).join("");
+  const dutyFirst = EMBED_FLOW === "duty_first" || (EMBED_FLOW === "" && kibouN === 0);
+  const box = document.getElementById("furi-modal-body");
+  box.innerHTML =
+    `<div class="hint">配置済みの振休（M/D振）をクリアして、置き直します（振◆・申請・日直・夜勤・繰越指定は変わりません）。</div>` +
+    `<p style="font-size:12px; margin:6px 0;">振休の権利 <b>${st.duties.length}件</b>（うち前回繰越 ${nPrev}件）／平日 ${wk.length}日×${MAX_YASUMI_PER_DAY}人＝<b>${wk.length * MAX_YASUMI_PER_DAY}人分</b>の休みの枠／いま入っている平日の休み（希望休・出張など） <b>${other}人分</b></p>` +
+    `<table style="width:100%; font-size:12px;"><thead><tr><th>1日の休みの上限<br>（振休を置くとき）</th><th>置ける振休</th><th>次回へ繰越</th><th>残る平日の空き<br>（希望休に使える枠）</th><th>空きがない日</th><th>出勤日から振休まで</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<div class="hint" style="margin-top:6px;">${dutyFirst
+      ? "<b>希望休を受け付ける前に振休を置く場合（当番が先の流れ）：</b>このあと受け付ける希望休も、平日1日" + MAX_YASUMI_PER_DAY + "人の枠に入ります。上限を下げると「残る平日の空き」が増えて希望休を取りやすくなりますが、次回への繰越は増えます。前回の希望休の件数を目安に選んでください。"
+      : "希望休はすでに入っています。上限はふつう" + MAX_YASUMI_PER_DAY + "人のままにします（下げると繰越が増えます）。"}<br>上限は「振休を置くとき」だけに使います。夜勤明けの日付なし「振」は枠を使わずに充当します。選んだ人数は次回も使われます。</div>`;
+  document.getElementById("furi-modal").style.display = "block";
+}
+function closeFuriModal() { document.getElementById("furi-modal").style.display = "none"; }
+function runAssignFurikyu() {
+  const sel = document.querySelector("input[name=fc-cap]:checked");
+  FURI_DAY_CAP = sel ? Number(sel.value) : MAX_YASUMI_PER_DAY;
+  saveJson("kinmu_furi_day_cap", FURI_DAY_CAP);
+  closeFuriModal();
   pushUndo("振休配置");
-  const r = doAssignFurikyu();
+  const r = doAssignFurikyu(FURI_DAY_CAP);
   let msg = "";
   const nPrev = r.prevPlaced.length + r.prevFailed.length;
   if (nPrev) {
@@ -2511,7 +2577,7 @@ function assignFurikyu() {
         r.prevFailed.map(c => `${c.name}（${fmtMD(c.duty)}出勤分）`).join("、") + "\n\n"
       : `前回繰越の振休 ${nPrev}件は、すべて期間内に配置しました。\n\n`;
   }
-  if (r.wait) msg += `今回の期間の振休は出勤日の古い順に置きました（出勤日から振休までの日数: 平均${r.wait.avg}日・最長${r.wait.max}日）。1日の休みは${MAX_YASUMI_PER_DAY}人を超えないようにしています。\n\n`;
+  if (r.wait) msg += `今回の期間の振休は出勤日の古い順に置きました（出勤日から振休までの日数: 平均${r.wait.avg}日・最長${r.wait.max}日）。振休を置くときの1日の休みは${FURI_DAY_CAP}人を超えないようにしています。\n\n`;
   if (r.unmatchedKibou.length) msg += "対応する出勤が見つからない振◆:\n" + r.unmatchedKibou.map(k => `${k.name} ${k.iso.slice(5).replace("-","/")}`).join("、") + "\n\n";
   if (r.lateViolations.length) msg += `期限（出勤後${FURIKYU_AFTER_DAYS}日）を超えて付与: ${r.lateViolations.length}件（詳細は警告欄）\n\n`;
   if (r.carryNext.length) msg += `休みの枠が足りず、次回へ繰越（自動・出勤日の新しい分）: ${r.carryNext.length}件\n` + r.carryNext.map(c => `${c.name}（${c.duty.slice(5).replace("-","/")}出勤分）`).join("、") + "\n\n";
@@ -4320,6 +4386,10 @@ function toggleProgress() {
      GUIDE_UPDATES の先頭が変わると「📖 作り方」に「更新あり」が表示される。
    ============================================================ */
 const GUIDE_UPDATES = [
+  { date: "2026-11-29", ver: "v8.21", items: [
+    "「3. 振休」を押すと、置く前に見込み（振休の権利の数・次回への繰越・希望休に使える平日の空き）を、1日の休みの上限ごとに比べて表示するようにしました。",
+    "「振休を置くときの1日の休みの上限」を選べるようにしました（5人〜2人）。希望休を受け付ける前に振休を置くとき（当番が先の流れ）は、上限を下げると希望休の枠が残ります。選んだ人数は次回も使われます。",
+  ] },
   { date: "2026-11-15", ver: "v8.20", items: [
     "統合アプリで承認された時間休（例：「有12-17」＝12時から17時まで休み）を、マスの中に時刻と「有」の2段で表示するようにしました。時間休の日は勤務の日として扱い、休み人数には数えません。",
   ] },
@@ -4527,7 +4597,9 @@ function guideHtml(tab) {
     <h4>振休（M/D振）</h4>
     <ul>
       <li>日直（○）と、土日祝の「業」「入」「明」で1日もらえます（前回からの繰越 ${PREV_CARRY.length}件も含みます）。</li>
-      <li><b>出勤日の古い順（先着順）</b>に置きます。期間の最初の平日から1日ずつ、休みが${MAX_YASUMI_PER_DAY}人になるまで、古い出勤分から順に入れていきます。
+      <li>「3. 振休」を押すと、置く前に<b>見込み</b>が出ます。1日の休みの上限（${MAX_YASUMI_PER_DAY}人〜2人）ごとに「置ける振休」「次回へ繰越」「残る平日の空き（希望休に使える枠）」を比べ、上限を選んで「選んだ上限で振休を置く」を押します。
+        希望休を受け付ける前に振休を置くとき（当番が先の流れ）は、上限を下げると希望休の枠が残ります（そのぶん繰越は増えます）。希望休がもう入っているときは、ふつう${MAX_YASUMI_PER_DAY}人のままにします。選んだ人数は次回も使われます。</li>
+      <li><b>出勤日の古い順（先着順）</b>に置きます。期間の最初の平日から1日ずつ、休みが上限の人数になるまで、古い出勤分から順に入れていきます。
         古い出勤分が残ったまま新しい出勤分だけ置かれることがないので、出勤日から振休までの日数がスタッフ間でそろいます。</li>
       <li><b>前回繰越の分</b>（「振休繰越管理」の「前回からの繰越分」）はいちばん古いので、期間の最初に置かれます。もう一度繰り越すことはできません。</li>
       <li>1日の休み（有・夏・特・出・業・振など）は<b>${MAX_YASUMI_PER_DAY}人を超えないように</b>します。申請だけ、または夜勤明けの休みで${MAX_YASUMI_PER_DAY}人を超える日は、振休は置きません。</li>
@@ -4638,6 +4710,7 @@ if (EMBED) {
       _embedOrigin = ev.origin; _embedLoaded = false;
       UNDO_STACK.length = 0; updateUndoBtn();
       applyBackup(m.backup);
+      EMBED_FLOW = m.flow || "";
       _embedArchiveSent = JSON.stringify(loadArchive());
       _embedLoaded = true;
       window.parent.postMessage({ type: "kinmu-loaded" }, _embedOrigin);
