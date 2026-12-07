@@ -1316,7 +1316,7 @@ function hourlyCap_(cfg) { return Number(cfg.yearDays) * Number(cfg.dayHours); }
 // 集計する項目（勤務表の記号 → 項目）
 const ST_COLS = [['nichoku', '日直'], ['yakin', '夜勤'], ['zan', '残当'], ['yu', '有'], ['hourlyN', '時間休(回)'], ['hourlyH', '時間休(時間)'],
   ['natsu', '夏'], ['toku', '特'], ['furi', '振休'], ['batsu', '×'], ['shutcho', '出'], ['gyomu', '業'], ['kenshu', '研'],
-  ['sudden', '急な休み(日)'], ['leave', '長期休暇'], ['work', '勤務日数']];
+  ['sudden', '急な休み(日)'], ['suddenHourly', '急な時間休(回)'], ['leave', '長期休暇'], ['work', '勤務日数']];
 function stCat_(mk) {
   if (!mk) return '';
   const m = { '○': 'nichoku', '入': 'yakin', '明': 'ake', '残': 'zan', '有': 'yu', '夏': 'natsu', '特': 'toku', '×': 'batsu', '出': 'shutcho', '業': 'gyomu', '研': 'kenshu' }[mk];
@@ -1396,9 +1396,9 @@ function statsBuild_(scope) {
       const va = vr && vr.kind === 'absence' && vr.requester === n ? JSON.parse(vr.absence || '{}') : null;
       if (va && va.from <= d && d <= va.to && !onLeave(D, n, d)) {
         const a = va, cl = ABSENCE_CAUSES[a.cause] || 'その他';
-        pp.sudden++; m.sudden++; bm.sudden++;
+        if (isHourly_(mk)) { pp.suddenHourly++; m.suddenHourly++; bm.suddenHourly++; } else { pp.sudden++; m.sudden++; bm.sudden++; }
         const sp = SUD[n] = SUD[n] || { name: n, team: team[n] || '', total: 0, byCause: {}, byMark: {} };
-        sp.total++; sp.byCause[cl] = (sp.byCause[cl] || 0) + 1; const mk2 = mk || '休み'; sp.byMark[mk2] = (sp.byMark[mk2] || 0) + 1;
+        sp.total++; sp.byCause[cl] = (sp.byCause[cl] || 0) + 1; const mk2 = isHourly_(mk) ? '時間休' : mk || '休み'; sp.byMark[mk2] = (sp.byMark[mk2] || 0) + 1;
         sudList.push({ date: d, name: n, team: team[n] || '', mark: mk || '', rest: D.rest, cause: cl, id: vr.id, by: a.proxy ? a.by : '', covers: (a.covers || []).filter(c => c.date === d).map(c => c.name).join('・') });
       }
       let work = false;
@@ -1479,7 +1479,7 @@ function statsBuild_(scope) {
     changes: { byKind: byKind, deviations: devs.reverse(), byRequester: Object.keys(byReq).map(k => byReq[k]).sort((a, b) => b.total - a.total),
       count: chs.length, avgApprovalHours: apprN ? Math.round(apprHours / apprN * 10) / 10 : null },
     hourly: hourly,
-    absence: { causes: Object.keys(ABSENCE_CAUSES).map(k => ABSENCE_CAUSES[k]), marks: Object.keys(ABSENCE_MARKS), list: sudList,
+    absence: { causes: Object.keys(ABSENCE_CAUSES).map(k => ABSENCE_CAUSES[k]), marks: Object.keys(ABSENCE_MARKS).concat(['時間休']), list: sudList,
       byPerson: Object.keys(SUD).map(k => SUD[k]).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)) },
   };
 }
@@ -1708,10 +1708,32 @@ function buildChange_(conf, act, me, p) {
     // 急な休み: その日の勤務（平日の勤務・時間休・出張・研修・業務、日直・夜勤・残り当番）を休みにする。
     // 平日は選んだ記号（有・特・夏）、土日祝は「休み」（空き）にする。日直・夜勤・残り当番は代わりに入った人に移す
     const mk = String(p.mark || ''), cause = String(p.cause || '');
-    if (!ABSENCE_MARKS[mk]) throw new Error('休みの扱い（有・特・夏）を選んでください。');
+    if (!ABSENCE_MARKS[mk] && mk !== 'hourly') throw new Error('休みの扱い（有・特・夏・時間休）を選んでください。');
     if (!ABSENCE_CAUSES[cause]) throw new Error('理由を選んでください。');
-    const from = String(p.from || ''), to = String(p.to || p.from || '');
+    const from = String(p.from || ''), to = mk === 'hourly' ? from : String(p.to || p.from || '');
     if (!dateSet.has(from) || !dateSet.has(to) || to < from) throw new Error('休んだ（休む）日を、この勤務表の期間の中で選んでください。');
+    if (mk === 'hourly') {
+      // 時間休の急な休み（遅く来た・早く帰った・途中で抜けた）: 時間休と同じきまり（平日のふつうの勤務の日・1時間単位・年度の上限）
+      const cfg = hourlyCfg_(), d = from, cur = cell(name, d);
+      if (confRest_(conf, d)) throw new Error('時間休は平日の勤務の日だけ取れます。');
+      if (onLeave(name, d)) throw new Error(md_(d) + 'は長期休暇の期間です。');
+      if (cur && !isHourly_(cur)) throw new Error(md_(d) + 'は「' + cur + '」が入っています。時間休は、ふつうの勤務の日（または時間休の日）だけ入れられます。');
+      const f = toMin_(p.hfrom), t = toMin_(p.hto), bi = Number(p.brk) === 1 && breaks_(cfg).length > 1 ? 1 : 0;
+      let hrs;
+      try { hrs = checkHourly_(cfg, f, t, bi); } catch (e) { throw new Error(String(e.message).replace('「自分の勤務の変更」で「有」にしてください', '「休みの扱い」で「有」を選んでください')); }
+      const hm = hourlyMark_(f, t);
+      if (hm === cur) throw new Error('今と同じ内容です。');
+      const curH = cur ? recordedHours_(name, d, cur, cfg) : 0, add = hrs - curH;
+      const fy = fiscalOf_(d, cfg), usedH = hourlyUsed_(name, fy, cfg), cap = hourlyCap_(cfg);
+      if (add > 0 && usedH + add > cap)
+        throw new Error('時間休は1年度に' + cfg.yearDays + '日分（' + cap + '時間）までです。' + fy.label + 'は申請中を含めて' + usedH + '時間使っているため、あと' + Math.max(0, cap - usedH) + '時間までです（足りないときは「有」を選んでください）。');
+      const x = { name: name, date: d, before: cur, after: hm, afterHours: hrs };
+      if (cur) x.beforeHours = curH;
+      cells.push(x);
+      summary = name + ' ' + md_(d) + '：急な休み（' + ABSENCE_CAUSES[cause] + '・時間休 ' + hourlyText_(cfg, hm, hrs) + '）';
+      hoursNote = fy.label + 'の時間休：申請中を含めて' + usedH + '時間' + (add ? (add > 0 ? '＋今回' + add : '－今回' + (-add)) + '時間＝' + Math.max(0, usedH + add) + '時間' : '') + '（上限' + cap + '時間）';
+      absence = { cause: cause, mark: 'hourly', note: String(p.note || '').trim().slice(0, 200), from: from, to: to, covers: [], by: me.name, proxy: proxy };
+    } else {
     const range = dates.filter(d => d >= from && d <= to);
     if (range.length > ABSENCE_MAX_DAYS) throw new Error('一度に入れられるのは' + ABSENCE_MAX_DAYS + '日までです（長く休むときは、システム管理者が長期休暇として入れます）。');
     const covers = p.covers && typeof p.covers === 'object' ? p.covers : {};
@@ -1747,6 +1769,7 @@ function buildChange_(conf, act, me, p) {
     summary = name + ' ' + md_(from) + (to !== from ? '〜' + md_(to) : '') + '：急な休み（' + ABSENCE_CAUSES[cause] + '・' + mk + '）' +
       (cvText.length ? '、代わり：' + cvText.join('・') : '');
     absence = { cause: cause, mark: mk, note: String(p.note || '').trim().slice(0, 200), from: from, to: to, covers: used, by: me.name, proxy: proxy };
+    }
   } else if (kind === 'hourly') {
     // 時間休: 平日の勤務の日（空きマス）に「有12-17」を入れる／時刻を変える／取り消す
     const cfg = hourlyCfg_();

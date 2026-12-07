@@ -589,7 +589,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li><b>自分の勤務の変更</b>：有・夏・特を取る／取り消す、出張・業務・研修などに変えます。振休はここでは変えられません（振休は「振休の交換」だけで動かします）。承認者の承認が必要です。</li>
           <li><b>急な休み</b>：病気・けが、子の看護などで急に休んだ（休む）日を届けます。あとからでも入れられます。
             <ul>
-              <li>「休んだ（休む）日」（続けて休むときは「まで」も）、「理由」、「休みの扱い」（有＝年次有給休暇／特＝特別休暇／夏＝夏期休暇）を選びます。マスを押しても日を選べます。</li>
+              <li>「休んだ（休む）日」（続けて休むときは「まで」も）、「理由」、「休みの扱い」（有＝年次有給休暇／特＝特別休暇／夏＝夏期休暇／時間休）を選びます。マスを押しても日を選べます。</li>
+              <li>急に遅く来た・早く帰った・途中で抜けたときは、「休みの扱い」で「<b>時間休</b>」を選び、種類と休んだ時刻を選びます（1日ずつ。時間休と同じく1時間単位で、年度の上限に数えます）。勤務表には「有12-17」のように入り、「急」も表示されます。</li>
               <li>平日は選んだ記号が勤務表に入り、土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。</li>
               <li>日直・夜勤・残り当番の日は、「<b>代わりに入った（入る）人</b>」を選びます（夜勤は翌日の明も一緒に移ります）。土日祝の当番の振休は、代わりに入った人のものになります。</li>
               <li>承認者の承認で勤務表に反映され、赤い枠で「急な休み」とわかるように表示されます（休みの人数の上限・連続勤務の条件は問いません）。</li>
@@ -1820,7 +1821,8 @@ function renderSchedule() {
         if (lv) return '<td class="lv" title="' + esc(lv) + '">' + esc(lv.slice(0, 1)) + '</td>';
         const st = markStyle(mk), ch = (SV.changed || {})[n + '|' + d.date], sd = (SV.sudden || {})[n + '|' + d.date];
         return '<td class="' + (d.rest ? 'rest' : '') + (ch ? ' chg' : '') + (sd ? ' sud' : '') + '" title="' + esc(sd ? suddenText(mk) + '（急な休み・' + sd.cause + '）' : markText(mk) + (ch ? '（確定後に変更）' : '')) + '"' + (st ? ' style="color:' + st[1] + '; font-weight:bold;"' : '') + '>' +
-          (sd ? (mk ? '<span class="hr">' + esc(mk) + '</span><span class="hr su">急</span>' : '<span class="su">急</span>') : gridHtml(mk)) + '</td>';
+          (sd ? (isHourlyC(mk) ? '<span class="hr">有<span class="su">急</span></span><span class="hr">' + esc(mk.slice(1)) + '</span>'
+            : mk ? '<span class="hr">' + esc(mk) + '</span><span class="hr su">急</span>' : '<span class="su">急</span>') : gridHtml(mk)) + '</td>';
       }).join('') + '</tr>';
     });
   });
@@ -2010,7 +2012,14 @@ function renderChgForm() {
       '<div class="form-row"><div><label class="f">休んだ（休む）日</label><select id="cg-afrom"><option value="">選んでください</option>' + dateOptions(all) + '</select></div>' +
       '<div><label class="f">まで（続けて休むとき）</label><select id="cg-ato"><option value="">1日だけ</option>' + dateOptions(all) + '</select></div></div>' +
       '<div class="form-row"><div><label class="f">理由</label><select id="cg-cause">' + Object.keys(ABS_CAUSES).map(k => '<option value="' + k + '">' + esc(ABS_CAUSES[k]) + '</option>').join('') + '</select></div>' +
-      '<div><label class="f">休みの扱い</label><select id="cg-amark">' + Object.keys(ABS_MARKS).map(k => '<option value="' + k + '">' + esc(ABS_MARKS[k]) + '</option>').join('') + '</select></div></div>' +
+      '<div><label class="f">休みの扱い</label><select id="cg-amark">' + Object.keys(ABS_MARKS).map(k => '<option value="' + k + '">' + esc(ABS_MARKS[k]) + '</option>').join('') +
+      '<option value="hourly">時間休（遅く来た・早く帰った・途中で抜けた）</option></select></div></div>' +
+      '<div id="cg-ahourly" style="display:none;"><div class="form-row"><div><label class="f">種類</label><select id="cg-way"><option value="late">遅く来た（始業から休む）</option><option value="early">早く帰った（終業まで休む）</option><option value="middle">途中で抜けた</option></select></div>' +
+      '<div style="min-width:120px;"><label class="f">休んだ時刻（から）</label><select id="cg-hfrom"></select></div>' +
+      '<div style="min-width:120px;"><label class="f">休んだ時刻（まで）</label><select id="cg-hto"></select></div>' +
+      (CG.hourly.breaks.length > 1 ? '<div><label class="f">その日の休憩</label><select id="cg-hbrk">' + CG.hourly.breaks.map((b, i) => '<option value="' + i + '">' + esc(b.label) + '</option>').join('') + '</select></div>' : '') + '</div>' +
+      '<p id="cg-hcalc" style="font-weight:bold; margin:4px 0;"></p>' +
+      '<p class="hint">時間休と同じく、平日のふつうの勤務の日に1時間単位で入れ、年度の上限（' + CG.hourly.cap + '時間）に数えます。1日だけ選べます。勤務表には「有12-17」のように入り、急な休みとして「急」も表示されます。</p></div>' +
       '<div id="cg-covers"></div>' +
       '<div style="margin:6px 0;"><label class="f" for="cg-anote">メモ（任意・承認者とシステム管理者に見えます）</label><input type="text" id="cg-anote" maxlength="200" placeholder="例：発熱のため。"></div>' +
       '<p class="hint">平日は選んだ記号（有・特・夏）が勤務表に入り、「有・急」のように表示されます。土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。勤務表では赤い枠で急な休みとわかるように表示され、実績の集計で理由ごとに数えます。' +
@@ -2062,7 +2071,7 @@ function renderChgForm() {
   };
   if (CG_KIND === 'self') syncSelfMarks();
   if (CG_KIND === 'furi') ['cg-my', 'cg-pd', 'cg-partner'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncOutBox); });
-  if (CG_KIND === 'absence') { ['cg-for', 'cg-afrom', 'cg-ato'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncAbsForm); }); syncAbsForm(); }
+  if (CG_KIND === 'absence') { ['cg-for', 'cg-afrom', 'cg-ato', 'cg-amark'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncAbsForm); }); syncAbsForm(); }
   const ws = document.getElementById('cg-way');
   if (ws) { ['cg-way', 'cg-hfrom', 'cg-hto', 'cg-hbrk'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncHourlyForm); }); syncHourlyForm(); }
 }
@@ -2085,6 +2094,11 @@ function absRange() {
 }
 function syncAbsForm() {
   const box = document.getElementById('cg-covers'); if (!box) return;
+  // 時間休のときは1日だけ・時刻を選ぶ（代わりの人は要らない）
+  const hourly = (document.getElementById('cg-amark') || {}).value === 'hourly', ato = document.getElementById('cg-ato');
+  document.getElementById('cg-ahourly').style.display = hourly ? '' : 'none';
+  ato.disabled = hourly; if (hourly) ato.value = '';
+  if (hourly) { box.innerHTML = ''; syncHourlyForm(); return; }
   const who = absWho(), keep = {};
   box.querySelectorAll('select[data-cv]').forEach(s => { keep[s.dataset.cv] = s.value; });
   const duties = absRange().filter(d => SWAP_DUTIES_C.indexOf(cellOf(who, d.date)) >= 0);
@@ -2121,9 +2135,9 @@ function hourlyHoursC(from, to, bi) {
 function syncHourlyForm() {
   const H = CG.hourly, ws = document.getElementById('cg-way'), fs = document.getElementById('cg-hfrom'), ts = document.getElementById('cg-hto');
   if (!ws || !fs || !ts) return;
-  const d = (document.getElementById('cg-date') || {}).value || '', cur = d ? cellOf(ME.name, d) : '';
+  const d = (document.getElementById('cg-date') || document.getElementById('cg-afrom') || {}).value || '', cur = d ? cellOf(CG_KIND === 'absence' ? absWho() : ME.name, d) : '';
   const hasCancel = [...ws.options].some(o => o.value === 'cancel');
-  if (isHourlyC(cur) && !hasCancel) ws.insertAdjacentHTML('beforeend', '<option value="cancel">取り消す（ふつうの勤務に戻す）</option>');
+  if (isHourlyC(cur) && !hasCancel && CG_KIND !== 'absence') ws.insertAdjacentHTML('beforeend', '<option value="cancel">取り消す（ふつうの勤務に戻す）</option>');
   if (!isHourlyC(cur) && hasCancel) { if (ws.value === 'cancel') ws.value = 'late'; ws.querySelector('option[value=cancel]').remove(); }
   const way = ws.value, T = H.times, st = T[0].min, en = T[T.length - 1].min;
   const inner = T.filter(t => t.min > st && t.min < en);
@@ -2144,7 +2158,7 @@ function syncHourlyForm() {
   else if (f === undefined || t === undefined) calc.textContent = '';
   else {
     const h = hourlyHoursC(f, t, bi), mk = '有' + fs.value.replace(/:00$/, '') + '-' + ts.value.replace(/:00$/, '');
-    calc.innerHTML = h < 1 ? '<span class="err">休憩の時間だけになっています。</span>' : h >= H.dayHours ? '<span class="err">1日分以上になります（1日休むときは「自分の勤務の変更」で「有」に）。</span>'
+    calc.innerHTML = h < 1 ? '<span class="err">休憩の時間だけになっています。</span>' : h >= H.dayHours ? '<span class="err">1日分以上になります（1日休むときは' + (CG_KIND === 'absence' ? '「休みの扱い」で「有」を選んでください' : '「自分の勤務の変更」で「有」に') + '）。</span>'
       : esc(fs.value + '〜' + ts.value) + ' を休む：<span style="color:var(--green);">' + h + '時間</span>　<span class="hint">勤務表の表示「' + esc(mk) + '」</span>' + (mk === cur ? ' <span class="err">（今と同じです）</span>' : '');
   }
 }
@@ -2160,7 +2174,8 @@ function chgPayload0() {
   if (CG_KIND === 'furi') return { kind: 'furi', partner: v('cg-partner'), myDate: outValue(v('cg-my')), partnerDate: outValue(v('cg-pd')) };
   if (CG_KIND === 'absence') {
     const covers = {}; document.querySelectorAll('#cg-covers select[data-cv]').forEach(s => { if (s.value) covers[s.dataset.cv] = s.value; });
-    return { kind: 'absence', for: v('cg-for'), from: v('cg-afrom'), to: v('cg-ato') || v('cg-afrom'), cause: v('cg-cause'), mark: v('cg-amark'), note: v('cg-anote'), covers: covers, furiMode: CG_FURI_MODE };
+    return { kind: 'absence', for: v('cg-for'), from: v('cg-afrom'), to: v('cg-ato') || v('cg-afrom'), cause: v('cg-cause'), mark: v('cg-amark'), note: v('cg-anote'), covers: covers, furiMode: CG_FURI_MODE,
+      way: v('cg-way'), hfrom: v('cg-hfrom'), hto: v('cg-hto'), brk: Number(v('cg-hbrk') || 0) };
   }
   if (CG_KIND === 'hourly') return { kind: 'hourly', date: v('cg-date'), way: v('cg-way'), from: v('cg-hfrom'), to: v('cg-hto'), brk: Number(v('cg-hbrk') || 0) };
   return { kind: 'self', date: v('cg-date'), mark: v('cg-mark') };
@@ -2322,7 +2337,7 @@ function chgGridClick(n, d) {
     const fs = document.getElementById('cg-for');
     if (n !== absWho()) { if (!fs) { say('自分の行のマスを押してください。'); return; } fs.value = n; }
     const f = document.getElementById('cg-afrom'), t = document.getElementById('cg-ato');
-    if (!f.value || t.value || d <= f.value || fs && fs.dataset.last !== n) { setSel('cg-afrom', d); t.value = ''; } else setSel('cg-ato', d);
+    if (!f.value || t.value || t.disabled || d <= f.value || fs && fs.dataset.last !== n) { setSel('cg-afrom', d); t.value = ''; } else setSel('cg-ato', d);
     if (fs) fs.dataset.last = n;
     syncAbsForm(); renderChgGrid();
     return;
@@ -2607,17 +2622,19 @@ function stAbsence() {
   const A = ST.absence, causes = A.causes;
   if (!A.list.length) return '<p class="hint" style="margin-top:6px;">この範囲に急な休みはありません。</p>';
   const byCause = {}; A.list.forEach(x => { byCause[x.cause] = (byCause[x.cause] || 0) + 1; });
-  let h = '<div class="tiles"><div class="tile"><div class="v">' + A.list.length + '日</div><div class="k">急な休み（延べ）</div></div>' +
+  const nh = A.list.filter(x => isHourlyC(x.mark)).length;
+  let h = '<div class="tiles"><div class="tile"><div class="v">' + (A.list.length - nh) + '日</div><div class="k">急な休み（1日・延べ）</div></div>' +
+    '<div class="tile"><div class="v">' + nh + '回</div><div class="k">急な時間休</div></div>' +
     '<div class="tile"><div class="v">' + A.byPerson.length + '人</div><div class="k">休んだ人</div></div>' +
     causes.filter(c => byCause[c]).map(c => '<div class="tile"><div class="v">' + byCause[c] + '日</div><div class="k">' + esc(c) + '</div></div>').join('') + '</div>';
-  h += '<h3 class="st">月別</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['sudden', '急な休み（日）', '#A61E4D']]);
+  h += '<h3 class="st">月別</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['sudden', '急な休み（日）', '#A61E4D'], ['suddenHourly', '急な時間休（回）', '#E8A0BA']]);
   h += '<h3 class="st">人ごと（理由・休みの扱い）</h3><div class="scroll" style="max-height:50vh;"><table class="st"><tr><th class="l">名前</th><th class="l">チーム</th><th>計</th>' +
     causes.map(c => '<th>' + esc(c) + '</th>').join('') + A.marks.concat(['休み']).map(m => '<th>' + esc(m) + '</th>').join('') + '</tr>' +
     A.byPerson.map(p => '<tr><td class="l"><b>' + esc(p.name) + '</b></td><td class="l">' + esc(p.team) + '</td><td><b>' + p.total + '</b></td>' +
       causes.map(c => '<td>' + (p.byCause[c] || '') + '</td>').join('') + A.marks.concat(['休み']).map(m => '<td>' + (p.byMark[m] || '') + '</td>').join('') + '</tr>').join('') + '</table></div>';
   h += '<h3 class="st">一覧</h3><div class="scroll" style="max-height:50vh;"><table class="st"><tr><th class="l">日付</th><th class="l">名前</th><th class="l">理由</th><th class="l">勤務表</th><th class="l">代わりに入った人</th><th class="l">代理入力</th></tr>' +
     A.list.map(x => '<tr><td class="l">' + esc(mdw(x.date)) + '</td><td class="l">' + esc(x.name) + '</td><td class="l">' + esc(x.cause) + '</td><td class="l">' + esc(stCellText(x.mark, x.rest)) + '</td><td class="l">' + esc(x.covers) + '</td><td class="l">' + esc(x.by) + '</td></tr>').join('') + '</table></div>';
-  h += '<p class="hint">「急な休み」で届けた日です（あとで取り消したものは数えません）。「休み」は土日祝の当番を休んだ日です。</p>';
+  h += '<p class="hint">「急な休み」で届けた日です（あとで取り消したものは数えません）。「休み」は土日祝の当番を休んだ日、「時間休」は時間単位で休んだ回数です（時間数は「時間休」のタブにも入ります）。</p>';
   return h;
 }
 /* ---- 自分の集計（だれでも）---- */
