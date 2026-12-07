@@ -125,6 +125,8 @@ tr.total-row td { background: #F0F0F0; font-size: 11px; color: #555; cursor: def
 .mk-特 { color: #555555; background: #EEEEEE; }
 .mk-夏 { color: #BF5B00; background: #FCE4C0; }
 .mk-有 { color: #276221; background: #E2EFDA; }
+.mk-病 { color: #A61E4D; background: #F8D7E3; }
+.mk-欠 { color: #333333; background: #E0E0E0; }
 .mk-振 { color: #7B5EA7; background: #EAD8F5; font-size: 10px; }
 .mk-x  { color: #CC0000; background: #FADBD8; }
 .mk-出 { color: #883300; background: #FADBD8; }
@@ -692,8 +694,8 @@ function saveCustomHolidays() {
   localStorage.setItem("kinmu_custom_holidays", JSON.stringify([...CUSTOM_HOLIDAYS]));
 }
 
-const MARKS = ["特","夏","有","振◆","振","×","出","業","研","入","明","残"];
-const COUNT_MARKS = new Set(["特","夏","有","業","出"]); // ＋「振」で始まるもの（×は休みとしてカウントしない）
+const MARKS = ["特","夏","有","振◆","振","×","出","業","研","入","明","残","病","欠"];   // 病＝病気休暇・欠＝欠勤（統合アプリの「急な休み」でも入る）
+const COUNT_MARKS = new Set(["特","夏","有","業","出","病","欠"]); // ＋「振」で始まるもの（×は休みとしてカウントしない）
 const MAX_YASUMI_PER_DAY = 5;
 
 /* ---- 日直（ステップ2） ---- */
@@ -840,7 +842,7 @@ const NIGHT_CONDS_KEY = "kinmu_night_conds";
 const NIGHT_AUTO_KEY  = "kinmu_night_autorest";  // 明け翌日に自動配置した「振」の記録
 let PREV_NIGHT = loadJson("kinmu_prev_night", { name: "町田", date: "2026-09-30" });  // 前回シフト最終日の夜勤入り
 let PREV_LASTIN = loadJson("kinmu_prev_lastin", {});  // 前期の各人の最終夜勤入り日 {氏名: "YYYY-MM-DD"}（間隔1週間チェック用）
-const NIGHT_REST_MARKS = new Set(["振◆","有","夏","特"]);  // ＋「振」で始まるもの＋休日
+const NIGHT_REST_MARKS = new Set(["振◆","有","夏","特","病","欠"]);  // ＋「振」で始まるもの＋休日
 // 初期条件: 7-9月実績より（品川・増田・友松・前原=夜勤なし、北原=金曜のみ月1、皆川=土曜のみ月1）
 const DEFAULT_NIGHT_CONDS = {
   "品川": { ng: true }, "増田": { ng: true }, "友松": { ng: true }, "前原": { ng: true },
@@ -982,7 +984,7 @@ function isWorkingDay(n, iso) {
   const mk = (DATA[n] || {})[iso] || "";
   if (isRestDay(iso)) return ["○","入","明","残","日"].includes(mk);
   if (!mk) return true;
-  if (mk.includes("振") || ["有","夏","特","×","出","業","研"].includes(mk)) return false;
+  if (mk.includes("振") || ["有","夏","特","×","出","業","研","病","欠"].includes(mk)) return false;
   return true;
 }
 function inPeriodIso(iso) { return periodDatesCache().set.has(iso); }
@@ -1483,7 +1485,7 @@ function showPeriodSummary() { currentTab = "total"; render(); }
 function renderLegend() {
   const lg = document.getElementById("legend");
   lg.innerHTML = "<b>凡例:</b>";
-  const desc = {特:"特別休暇", 夏:"夏期休暇", 有:"有給", "振◆":"振替希望", "振":"振替休日", "×":"休日休み希望", 出:"出張", 業:"業務命令", 研:"研修", 入:"夜勤入り", 明:"夜勤明け", 残:"残り当番", "○":"日直"};
+  const desc = {特:"特別休暇", 夏:"夏期休暇", 有:"有給", "振◆":"振替希望", "振":"振替休日", "×":"休日休み希望", 出:"出張", 業:"業務命令", 研:"研修", 入:"夜勤入り", 明:"夜勤明け", 残:"残り当番", 病:"病気休暇", 欠:"欠勤", "○":"日直"};
   for (const mk of [...MARKS, "○"]) {
     const chip = document.createElement("span");
     chip.className = "mark-chip " + markClass(mk);
@@ -1492,7 +1494,7 @@ function renderLegend() {
   }
 }
 
-const APP_VERSION = "v8.21";
+const APP_VERSION = "v8.22";
 function renderHeaderInfo() {
   document.getElementById("app-subtitle").textContent =
     `${periodLabel(PERIOD)}｜日直・夜勤・振休・残り当番｜${APP_VERSION}`;
@@ -1889,7 +1891,7 @@ function collectSettings() {
     participation: PARTICIPATION, night_conds: NIGHT_CONDS, zan_conds: ZAN_CONDS,
     ng_pairs: NG_PAIRS, events_fixed: EVENTS_FIXED, events_text: EVENTS_TEXT,
     event_moves: EVENT_MOVES, event_cancels: EVENT_CANCELS, groups: GROUPS, must_days: MUST_DAYS,
-    custom_holidays: [...CUSTOM_HOLIDAYS], prev_carryover: PREV_CARRY, furi_day_cap: FURI_DAY_CAP,
+    custom_holidays: [...CUSTOM_HOLIDAYS], prev_carryover: PREV_CARRY, furi_outside: FURI_OUTSIDE, furi_day_cap: FURI_DAY_CAP,
     leaves: LEAVES, carry: [...CARRY_SET],
     period: PERIOD, cycle_start: CYCLE_START_IDX, prev_night: PREV_NIGHT, prev_lastin: PREV_LASTIN,
     teams: TEAMS, managers: [...MANAGERS],
@@ -1912,6 +1914,7 @@ function applySettings(s) {
   if (s.must_days) { MUST_DAYS = s.must_days; saveJson("kinmu_must_days", MUST_DAYS); }
   if (s.custom_holidays) { CUSTOM_HOLIDAYS = new Set(s.custom_holidays); saveCustomHolidays(); }
   if (s.prev_carryover) { PREV_CARRY = s.prev_carryover; saveJson("kinmu_prev_carryover", PREV_CARRY); }
+  if (s.furi_outside) { FURI_OUTSIDE = s.furi_outside; saveJson("kinmu_furi_outside", FURI_OUTSIDE); }
   if (s.furi_day_cap !== undefined) { FURI_DAY_CAP = Number(s.furi_day_cap) || MAX_YASUMI_PER_DAY; saveJson("kinmu_furi_day_cap", FURI_DAY_CAP); }
   if (s.leaves) { LEAVES = s.leaves; saveLeaves(); }
   if (s.carry) { CARRY_SET = new Set(s.carry); saveCarrySet(); }
@@ -2334,6 +2337,8 @@ const DEFAULT_PREV_CARRYOVER = [
   {name:"北原", duty:"2026-09-27"}, {name:"丸岡", duty:"2026-09-27"}, {name:"山田", duty:"2026-09-27"},
 ];
 let PREV_CARRY = loadJson("kinmu_prev_carryover", DEFAULT_PREV_CARRYOVER);
+// 期間の外（前の勤務表・紙）で取った振休 [{name, duty, date}]（統合アプリの「期間より前の振休との交換」で入る）
+let FURI_OUTSIDE = loadJson("kinmu_furi_outside", []);
 // 振休を置くときの1日の休みの上限（希望休の前に振休を置くとき、希望休の枠を残すために下げる）
 let FURI_DAY_CAP = Number(loadJson("kinmu_furi_day_cap", MAX_YASUMI_PER_DAY)) || MAX_YASUMI_PER_DAY;
 let EMBED_FLOW = "";   // 統合アプリの中で開いたときの作成の流れ（request_first／duty_first）
@@ -2404,6 +2409,11 @@ function computeFurikyuState() {
     }
   }
   duties.sort((a, b) => a.duty < b.duty ? -1 : 1);
+  // 期間の外（前の勤務表）で取った振休
+  for (const o of FURI_OUTSIDE) {
+    const d = duties.find(x => x.name === o.name && x.duty === o.duty && !x.placedAt);
+    if (d) { d.placedAt = o.date; d.outside = true; }
+  }
   // 前回繰越はもう一度繰り越さない（今期のうちに必ず消化する）ので、繰越指定の対象外
   for (const d of duties) if (d.src !== "前回繰越" && CARRY_SET.has(d.name + "|" + d.duty)) d.carry = true;
   const open = d => !d.placedAt && !d.kibouAt && !d.carry;
@@ -2601,7 +2611,7 @@ function openCarryModal() {
     const key = d.name + "|" + d.duty;
     let status, cls = "";
     if (d.kibouAt) { status = `振◆（${d.kibouAt.slice(5).replace("-","/")}）に充当`; }
-    else if (d.placedAt) { status = `${d.placedAt.slice(5).replace("-","/")} に配置済み`; }
+    else if (d.placedAt) { status = `${d.placedAt.slice(5).replace("-","/")} に配置済み${d.outside ? "（期間より前の勤務表）" : ""}`; }
     else if (d.carry) { status = "次回へ繰越（指定）"; cls = "color:#BF5B00;font-weight:bold;"; }
     else { status = "未配置（次回へ繰越）"; cls = "color:#CC0000;"; }
     const tr = document.createElement("tr");
@@ -3165,6 +3175,7 @@ const SUMMARY_COLS = [
   ["有給", d => d === "有"], ["夏期", d => d === "夏"], ["特別", d => d === "特"],
   ["振休", d => d === "振" || /^\d{1,2}\/\d{1,2}振$/.test(d)], ["振◆", d => d.endsWith("振◆")],
   ["×", d => d === "×"], ["出張", d => d === "出"], ["業務", d => d === "業"], ["研修", d => d === "研"],
+  ["病休", d => d === "病"], ["欠勤", d => d === "欠"],
 ];
 function selectedArchives() {
   const ids = new Set([...document.querySelectorAll(".arch-chk:checked")].map(b => Number(b.dataset.id)));
@@ -3338,6 +3349,7 @@ function carryForwardToNext() {
   saveArchive(arch);
   // 2) 次期へ引き継ぐ値
   PREV_CARRY = carry; saveJson("kinmu_prev_carryover", PREV_CARRY);
+  FURI_OUTSIDE = []; saveJson("kinmu_furi_outside", FURI_OUTSIDE);   // 期間の外で取った振休は今期だけのもの
   if (lastNight) { PREV_NIGHT = lastNight; saveJson("kinmu_prev_night", PREV_NIGHT); }
   PREV_LASTIN = lastIns; saveJson("kinmu_prev_lastin", PREV_LASTIN);
   CYCLE_START_IDX = nextIdx; saveJson("kinmu_cycle_start", CYCLE_START_IDX);
@@ -3812,7 +3824,7 @@ function teamStartCols(base) {  // base = スタッフ先頭の列番号
 /* 7-9月最終確定PDFと同じマーク別の塗り色 */
 const EXPORT_MARK_BG = { "入": "D9E1F2", "明": "8EA9DB", "残": "D9D9D9", "出": "9999FF",
                          "夏": "FFFF99", "有": "FF9933", "業": "99CCFF",
-                         "特": "FAC090", "研": "93CDDD" };
+                         "特": "FAC090", "研": "93CDDD", "病": "F8D7E3", "欠": "E0E0E0" };
 const LEAVE_BG = "E8E8E8";   // 産休・育休等は薄いグレー
 function exportBgOf(name, iso) {
   if (onLeave(name, iso)) return LEAVE_BG;
@@ -4121,7 +4133,7 @@ function pushUndo(label) {
     holidays: [...CUSTOM_HOLIDAYS], carry: [...CARRY_SET], leaves: LEAVES, moves: EVENT_MOVES, cancels: EVENT_CANCELS, events: EVENTS_FIXED,
     teams: TEAMS, managers: [...MANAGERS],
     nightConds: NIGHT_CONDS, zanConds: ZAN_CONDS, ngPairs: NG_PAIRS, eventsText: EVENTS_TEXT, groups: GROUPS, mustDays: MUST_DAYS,
-    prevCarry: PREV_CARRY, period: PERIOD, cycle: CYCLE_START_IDX, prevNight: PREV_NIGHT, part: PARTICIPATION, prevLastIn: PREV_LASTIN,
+    prevCarry: PREV_CARRY, furiOutside: FURI_OUTSIDE, period: PERIOD, cycle: CYCLE_START_IDX, prevNight: PREV_NIGHT, part: PARTICIPATION, prevLastIn: PREV_LASTIN,
   }) });
   if (UNDO_STACK.length > UNDO_MAX) UNDO_STACK.shift();
   updateUndoBtn();
@@ -4141,6 +4153,7 @@ function applySnapshot(snap) {
   if (o.groups) { GROUPS = o.groups; saveJson("kinmu_groups", GROUPS); }
   if (o.mustDays) { MUST_DAYS = o.mustDays; saveJson("kinmu_must_days", MUST_DAYS); }
   if (o.prevCarry) { PREV_CARRY = o.prevCarry; saveJson("kinmu_prev_carryover", PREV_CARRY); }
+  if (o.furiOutside) { FURI_OUTSIDE = o.furiOutside; saveJson("kinmu_furi_outside", FURI_OUTSIDE); }
   if (o.part) { PARTICIPATION = o.part; saveJson("kinmu_participation", PARTICIPATION); }
   if (o.period) { PERIOD = o.period; savePeriod(); TABS = buildTabs(); if (!PERIOD.months.includes(Number(currentTab)) && currentTab !== "extra") currentTab = String(PERIOD.months[0]); }
   if (o.cycle !== undefined) { CYCLE_START_IDX = o.cycle; saveJson("kinmu_cycle_start", CYCLE_START_IDX); }
@@ -4386,6 +4399,10 @@ function toggleProgress() {
      GUIDE_UPDATES の先頭が変わると「📖 作り方」に「更新あり」が表示される。
    ============================================================ */
 const GUIDE_UPDATES = [
+  { date: "2026-12-08", ver: "v8.22", items: [
+    "記号に「病」（病気休暇）と「欠」（欠勤）を追加しました。平日の休み人数に数え、集計・Excelにも出ます。統合アプリの「急な休み」で承認された休みも、この記号で入ります。",
+    "統合アプリで「期間より前の勤務表（紙）の振休」との交換が承認されると、前回繰越の振休と「振休繰越管理」の表示（「期間より前の勤務表」に配置済み）が自動で直ります。",
+  ] },
   { date: "2026-11-29", ver: "v8.21", items: [
     "「3. 振休」を押すと、置く前に見込み（振休の権利の数・次回への繰越・希望休に使える平日の空き）を、1日の休みの上限ごとに比べて表示するようにしました。",
     "「振休を置くときの1日の休みの上限」を選べるようにしました（5人〜2人）。希望休を受け付ける前に振休を置くとき（当番が先の流れ）は、上限を下げると希望休の枠が残ります。選んだ人数は次回も使われます。",
@@ -4581,7 +4598,7 @@ function guideHtml(tab) {
 
   if (tab === "rules") return `
     <h4>休みの人数</h4>
-    <ul><li>平日の休みは<b>1日5人まで</b>（特・夏・有・業・出・振・振◆ を数えます。×と長期休暇、統合アプリの時間休「有12-17」などは数えません）。超えた日は「申請数」が赤くなります。</li></ul>
+    <ul><li>平日の休みは<b>1日5人まで</b>（特・夏・有・業・出・振・振◆・病・欠 を数えます。×と長期休暇、統合アプリの時間休「有12-17」などは数えません）。超えた日は「申請数」が赤くなります。</li></ul>
     <h4>日直（○）</h4>
     <ul>
       <li>土日・祝日に、<b>A→B→C→D→E班の順</b>で1本のサイクルで回します（「班」列に表示）。今の期間の開始班は <b>${"ABCDE"[CYCLE_START_IDX]}班</b>。</li>
@@ -4602,6 +4619,7 @@ function guideHtml(tab) {
       <li><b>出勤日の古い順（先着順）</b>に置きます。期間の最初の平日から1日ずつ、休みが上限の人数になるまで、古い出勤分から順に入れていきます。
         古い出勤分が残ったまま新しい出勤分だけ置かれることがないので、出勤日から振休までの日数がスタッフ間でそろいます。</li>
       <li><b>前回繰越の分</b>（「振休繰越管理」の「前回からの繰越分」）はいちばん古いので、期間の最初に置かれます。もう一度繰り越すことはできません。</li>
+      <li>統合アプリで<b>期間より前の勤務表（紙）の振休との交換</b>が承認されると、紙の振休を持っていた人の出勤日が「前回繰越」に加わり、もう一方の人の振休は「振休繰越管理」で「（期間より前の勤務表）に配置済み」と出ます（紙の勤務表は手で直します）。</li>
       <li>1日の休み（有・夏・特・出・業・振など）は<b>${MAX_YASUMI_PER_DAY}人を超えないように</b>します。申請だけ、または夜勤明けの休みで${MAX_YASUMI_PER_DAY}人を超える日は、振休は置きません。</li>
       <li>夜勤明けの日付なし「振」は、その人のいちばん古い権利に充当します（休みの枠を使いません）。</li>
       <li>出勤の${FURIKYU_BEFORE_DAYS}日前までなら、前に置くこともあります。休みの枠が足りないときは、出勤後${FURIKYU_AFTER_DAYS}日の期限を超えて置きます（警告欄に件数が出ます）。</li>
@@ -4698,6 +4716,7 @@ function buildPublishPayload() {
     label: periodLabel(PERIOD), period: PERIOD, teams: TEAMS, data, jimu, holidays, dutyTeam,
     leaves: LEAVES.filter(l => l.to >= dates[0] && l.from <= dates[dates.length - 1]),
     prevCarry: PREV_CARRY.map(c => ({ name: c.name, duty: c.duty })),   // 前回からの繰越の振休（統合アプリで次回への繰越を出すため）
+    furiOutside: FURI_OUTSIDE.map(o => ({ name: o.name, duty: o.duty, date: o.date })),   // 期間の外（前の勤務表）で取った振休
     warnings: checkWarnings(dates).filter(w => w.indexOf("⚠") === 0).length,
   }));
 }

@@ -132,6 +132,8 @@ table.list tr.inactive td { color: #AAA; }
 .grid td.pick:hover { background: var(--blue-light); }
 .grid tr.me td.nm { background: #FFFBE6; }
 .grid .hr { display: block; font-size: 9px; line-height: 1.1; white-space: nowrap; letter-spacing: -.3px; }
+.grid td.sud { box-shadow: inset 0 0 0 2px #A61E4D; }
+.grid td.sud .su { color: #A61E4D; font-weight: bold; }
 /* お知らせ */
 .ntc { list-style: none; margin: 6px 0 0; padding: 0; }
 .ntc li { border-top: 1px solid #EEE; padding: 7px 4px; font-size: 13px; line-height: 1.5; cursor: pointer; display: flex; gap: 8px; }
@@ -441,8 +443,9 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
         <label data-k="swap"><input type="radio" name="cg-kind" value="swap"><b>交代</b>自分の日直・夜勤・残り当番と、相手の勤務を入れ替えます（同時に入れ替わります）。相手と承認者の承認が必要です。</label>
         <label data-k="hand"><input type="radio" name="cg-kind" value="hand"><b>受け渡し</b>日直・夜勤・残り当番を、交換せずに相手にやってもらう／相手の分を引き受けます。相手と承認者の承認が必要です。</label>
         <label data-k="want"><input type="radio" name="cg-kind" value="want"><b>募集（だれでも）</b>自分の日直・夜勤・残り当番を、だれでもいいので交代・引き受けしてくれる人を全員に募集します。申し出た人（交代のときはあなたも確認）と承認者の承認で反映されます。</label>
-        <label data-k="furi"><input type="radio" name="cg-kind" value="furi"><b>振休の交換</b>自分の振休と相手の振休の日を入れ替えます。「次回へ繰越」の振休との交換もできます。相手と承認者の承認が必要です。</label>
+        <label data-k="furi"><input type="radio" name="cg-kind" value="furi"><b>振休の交換</b>自分の振休と相手の振休の日を入れ替えます。「次回へ繰越」の振休や、期間より前の勤務表（紙）の振休との交換もできます。相手と承認者の承認が必要です。</label>
         <label data-k="self"><input type="radio" name="cg-kind" value="self"><b>自分の勤務の変更</b>有・夏・特を取る／取り消す、出張・業務・研修を入れるなど（振休は変えられません）。承認者の承認が必要です。</label>
+        <label data-k="absence"><input type="radio" name="cg-kind" value="absence"><b>急な休み</b>病気・けが、子の看護などで急に休んだ（休む）日を届けます。あとからでも入れられます。日直・夜勤・残り当番の日は、代わりに入った人も選びます。承認者の承認で勤務表に反映されます。</label>
         <label data-k="hourly"><input type="radio" name="cg-kind" value="hourly"><b>時間休</b>遅く来る・早く帰る・途中で抜けるときの、時間単位の有給です（1時間単位）。時刻の変更・取り消しもここで行います。承認者の承認が必要です。</label>
       </div>
       <div id="cg-form"></div>
@@ -568,7 +571,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
         </ul>
       </details>
 
-      <details><summary>勤務変更・追加の申請（交代・受け渡し・募集・振休の交換・自分の勤務の変更・時間休）</summary>
+      <details><summary>勤務変更・追加の申請（交代・受け渡し・募集・振休の交換・自分の勤務の変更・急な休み・時間休）</summary>
         <p>メニューの「<b>勤務変更・追加の申請</b>」で、確定した勤務表を変える申請をします。「今の勤務表」と「次の勤務表」があるときは、上の切り替えで、どちらの勤務表への申請かを選びます。下の小さな勤務表のマスを押しても選べます。選んだら「<b>内容を確認</b>」→ 変わるマスがオレンジで表示されるので、確かめて「<b>申請する</b>」を押します。</p>
         <ul>
           <li><b>交代</b>：自分の日直・夜勤・残り当番と、相手の日直・夜勤・残り当番を同時に入れ替えます。「自分が渡す勤務」「相手」「代わりに引き受ける相手の勤務」を選びます。夜勤（入）は翌日の「明」も一緒に移ります。相手 → 承認者の順に承認されると反映されます。</li>
@@ -581,8 +584,16 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
               <li>申し出た人は、承認者の承認の前なら「自分あての承認」の「<b>申し出を取り消す</b>」で取り消せます（募集中に戻ります）。募集をやめるときは「自分の申請」の「取り下げる」を押します。</li>
             </ul></li>
           <li>交代・受け渡しで土日祝の日直・夜勤が移ると、その<b>振休も受け取った人のもの</b>になります。渡した人がその分の振休をもう取っている（日が決まっている）ときは、「内容を確認」のあとに「<b>振休の扱い</b>」が出るので、「同じ日の振休も相手に渡す」か「振休は取りやめ、相手の振休は次回へ繰越」を選びます。</li>
-          <li><b>振休の交換</b>：自分の振休と相手の振休の日を入れ替えます。片方に「<b>繰越</b>」（次回へ繰越の、日が決まっていない振休）を選ぶと、繰越の人が相手の振休の日に振休を取り、日が決まっていた人の振休が次回へ繰越になります。相手 → 承認者の承認が必要です。</li>
+          <li><b>振休の交換</b>：自分の振休と相手の振休の日を入れ替えます。片方に「<b>繰越</b>」（次回へ繰越の、日が決まっていない振休）を選ぶと、繰越の人が相手の振休の日に振休を取り、日が決まっていた人の振休が次回へ繰越になります。相手 → 承認者の承認が必要です。
+            <ul><li><b>期間より前の勤務表（紙）の振休との交換</b>（例：1/12より前の振休と、1/12以降の振休の交換）：紙の振休を持っている人の側で「<b>期間より前の振休（日付を入れる）</b>」を選び、その振休の日と、何日の出勤分かを入れます。承認されると、アプリの勤務表の振休の日は紙の振休の人の振休（前回からの繰越として扱います）になり、もう一方の人は紙の振休の日に休みます。紙の勤務表はシステム管理者が直します。</li></ul></li>
           <li><b>自分の勤務の変更</b>：有・夏・特を取る／取り消す、出張・業務・研修などに変えます。振休はここでは変えられません（振休は「振休の交換」だけで動かします）。承認者の承認が必要です。</li>
+          <li><b>急な休み</b>：病気・けが、子の看護などで急に休んだ（休む）日を届けます。あとからでも入れられます。
+            <ul>
+              <li>「休んだ（休む）日」（続けて休むときは「まで」も）、「理由」、「休みの扱い」（有＝年次有給休暇／病＝病気休暇／特＝特別休暇／欠＝欠勤）を選びます。マスを押しても日を選べます。</li>
+              <li>平日は選んだ記号が勤務表に入り、土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。</li>
+              <li>日直・夜勤・残り当番の日は、「<b>代わりに入った（入る）人</b>」を選びます（夜勤は翌日の明も一緒に移ります）。土日祝の当番の振休は、代わりに入った人のものになります。</li>
+              <li>承認者の承認で勤務表に反映され、赤い枠で「急な休み」とわかるように表示されます（休みの人数の上限・連続勤務の条件は問いません）。</li>
+            </ul></li>
           <li>前回からの繰越の振休は、今回の期間内に必ず取ります。また次回へ繰り越しになる申請（振休の交換・交代・受け渡し・承認後の取り消しを含む）はできません。</li>
           <li><b>時間休</b>：遅く来る・早く帰る・途中で抜けるときの、時間単位の有給です。
             <ul>
@@ -609,7 +620,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
         <ul>
           <li>メニューの「<b>自分の集計</b>」で、日直・夜勤・残り当番・有給・時間休・振休などの回数を、年度や勤務表の期間ごとに見られます。</li>
           <li>見えるのは自分の分だけです。時間休は、年度の上限までの残り時間も出ます。</li>
-          <li>確定したときから変わった自分のマスの一覧も見られます。</li>
+          <li>確定したときから変わった自分のマスの一覧と、急な休みの一覧も見られます。</li>
         </ul>
       </details>
     </div>
@@ -621,7 +632,9 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>承認待ちの申請があると、お知らせが届き、メニューの「<b>管理者の承認</b>」に件数が出ます。</li>
           <li>「承認待ち」の一覧で、内容・変わるマス（「勤務表で確認 ▼」）・条件から外れる点と理由を確かめます。</li>
           <li>「<b>承認する</b>」を押すと、すぐに勤務表の実績に反映されます。「<b>却下する</b>」では理由を書けます（申請者に表示されます）。</li>
-          <li>自分が申請者または相手になっている申請は承認できません。ほかの承認者かシステム管理者が承認します。</li>
+          <li>自分が申請者または相手（急な休みで代わりに入った人を含む）になっている申請は承認できません。ほかの承認者かシステム管理者が承認します。</li>
+          <li><b>急な休みの代理入力</b>：本人から電話などで連絡があったときは、「勤務変更・追加の申請」の「<b>急な休み</b>」で「だれの休み」を選んで入れます。承認者・システム管理者が入れると、承認済みとしてすぐ勤務表に反映されます（本人と代わりに入った人にお知らせが届きます）。間違えたときは、承認者の画面の「承認後の取り消しを申請」（システム管理者）で戻せます。</li>
+          <li>「期間より前の勤務表（紙）」の振休との交換を承認したら、紙の勤務表（前の期間の勤務表）の振休の日も直してください。</li>
           <li>「募集への申し出」の印があるものは、スタッフの募集にだれかが申し出た交代・受け渡しです（交代は、募集した人が申し出を受けたあとに承認待ちになります）。ふつうの申請と同じように確かめて承認します。</li>
           <li>申請したあとに勤務表が変わっていると承認できません。その場合は却下して、申請し直してもらってください。</li>
           <li>「すべて」に切り替えると、承認済み・却下・取り下げを含む全部の申請を見られます。</li>
@@ -635,6 +648,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li><b>確定版と実績の違い</b>：確定したときから変わったマスの一覧です。</li>
           <li><b>勤務変更</b>：種類ごと・申請した人ごとの件数、承認までの平均時間、条件から外れた申請と理由です。</li>
           <li><b>時間休</b>：人×月の時間数です。年度を選ぶと、上限までの残りも出ます。</li>
+          <li><b>急な休み</b>：急な休み（病欠など）の日数を、月別・人ごと（理由・休みの扱い別）と一覧で見られます。病・欠の日数は「全体」「個人別」にも出ます。</li>
           <li>「<b>Excelで書き出す</b>」で、選んだ範囲の集計をExcelファイルに保存できます。</li>
         </ul>
       </details>
@@ -1167,11 +1181,14 @@ const YOBI = ['日', '月', '火', '水', '木', '金', '土'];
 const TYPE_STYLE = {
   '有': ['#E2EFDA', '#276221'], '夏': ['#FCE4C0', '#BF5B00'], '特': ['#EEEEEE', '#555555'], '振◆': ['#EAD8F5', '#7B5EA7'],
   '×': ['#FADBD8', '#CC0000'], '業': ['#D6EAF8', '#1F4E79'], '研': ['#D6EAF8', '#1F4E79'], '出': ['#D6EAF8', '#1F4E79'],
-  '振休移動': ['#EAD8F5', '#7B5EA7'],
+  '振休移動': ['#EAD8F5', '#7B5EA7'], '病': ['#F8D7E3', '#A61E4D'], '欠': ['#E0E0E0', '#333333'],
 };
 const TYPE_DESC = { '有': '年次有給休暇', '夏': '夏期休暇', '特': '特別休暇', '振◆': '振替休日の希望', '×': '休日に休みたい（日直を入れない）',
-  '業': '業務', '研': '研修', '出': '出張' };
-const COUNT_MARKS = ['特', '夏', '有', '業', '出'];
+  '業': '業務', '研': '研修', '出': '出張', '病': '病気休暇', '欠': '欠勤' };
+const COUNT_MARKS = ['特', '夏', '有', '業', '出', '病', '欠'];
+// 急な休み（サーバーの ABSENCE_MARKS・ABSENCE_CAUSES と同じ）
+const ABS_MARKS = { '有': '有（年次有給休暇）', '病': '病（病気休暇）', '特': '特（特別休暇）', '欠': '欠（欠勤）' };
+const ABS_CAUSES = { sick: '本人の病気・けが', child: '子の看護', family: '家族の看護・介護', bereave: '忌引', other: 'その他' };
 function isCountMark(mk) { return !!mk && (COUNT_MARKS.indexOf(mk) >= 0 || String(mk).indexOf('振') >= 0); }
 function md(iso) { return Number(iso.slice(5, 7)) + '/' + Number(iso.slice(8, 10)); }
 function mdw(iso) { const a = iso.split('-').map(Number); return md(iso) + '（' + YOBI[new Date(a[0], a[1] - 1, a[2]).getDay()] + '）'; }
@@ -1186,7 +1203,7 @@ function hourlyClock(mk) { return String(mk).slice(1).split('-').map(t => t.inde
 function markText(mk) {
   if (!mk) return '';
   if (isHourlyC(mk)) return '時間休 ' + hourlyClock(mk);
-  const t = { '○': '日直', '入': '夜勤入り', '明': '夜勤明け', '残': '残り当番', '振': '振休（夜勤明け）' }[mk];
+  const t = { '○': '日直', '入': '夜勤入り', '明': '夜勤明け', '残': '残り当番', '振': '振休（夜勤明け）', '病': '病（病気休暇）', '欠': '欠（欠勤）' }[mk];
   if (t) return t;
   if (mk.indexOf('振') >= 0 && mk !== '振◆') return '振休（' + mk.replace('振', '') + '出勤分）';
   return mk;
@@ -1774,7 +1791,8 @@ function renderSchedule() {
       h += '<div class="day' + (info.rest ? ' rest' : '') + '" style="cursor:default;"><span class="dn">' + d + '</span>' +
         (info.holiday ? '<span class="hn">' + esc(info.holiday) + '</span>' : '') +
         (lv ? '<span class="chip mark">' + esc(lv) + '</span>' : mk ? markChip(mk) : '') +
-        ((SV.changed || {})[ME.name + '|' + iso] ? '<span class="hint" style="font-size:9px; color:var(--orange);">変更あり</span>' : '') +
+        ((SV.sudden || {})[ME.name + '|' + iso] ? '<span class="hint" style="font-size:9px; color:#A61E4D; font-weight:bold;">急な休み</span>'
+          : (SV.changed || {})[ME.name + '|' + iso] ? '<span class="hint" style="font-size:9px; color:var(--orange);">変更あり</span>' : '') +
         (c.jimu[iso] ? '<span class="hint" style="font-size:9px; line-height:1.2;">' + esc(c.jimu[iso]) + '</span>' : '') + '</div>';
     }
     h += '</div>';
@@ -1794,18 +1812,19 @@ function renderSchedule() {
       h += '<tr class="' + (n === ME.name ? 'mine' : '') + '"><td class="nm">' + esc(n) + '</td>' + days.map(d => {
         const lv = leaveOf(c, n, d.date), mk = (c.data[n] || {})[d.date] || '';
         if (lv) return '<td class="lv" title="' + esc(lv) + '">' + esc(lv.slice(0, 1)) + '</td>';
-        const st = markStyle(mk), ch = (SV.changed || {})[n + '|' + d.date];
-        return '<td class="' + (d.rest ? 'rest' : '') + (ch ? ' chg' : '') + '" title="' + esc(markText(mk) + (ch ? '（確定後に変更）' : '')) + '"' + (st ? ' style="color:' + st[1] + '; font-weight:bold;"' : '') + '>' + gridHtml(mk) + '</td>';
+        const st = markStyle(mk), ch = (SV.changed || {})[n + '|' + d.date], sd = (SV.sudden || {})[n + '|' + d.date];
+        return '<td class="' + (d.rest ? 'rest' : '') + (ch ? ' chg' : '') + (sd ? ' sud' : '') + '" title="' + esc((markText(mk) || (sd ? '休み' : '')) + (sd ? '（急な休み・' + sd.cause + '）' : ch ? '（確定後に変更）' : '')) + '"' + (st ? ' style="color:' + st[1] + '; font-weight:bold;"' : '') + '>' +
+          (mk ? gridHtml(mk) : sd ? '<span class="su">急</span>' : '') + '</td>';
       }).join('') + '</tr>';
     });
   });
-  h += '</tbody></table></div><p class="hint">オレンジの枠は、確定後の勤務変更で変わったマスです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
+  h += '</tbody></table></div><p class="hint">オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、土日祝は「急」と出ます。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
   h += furiAllHtml(SV);
   body.innerHTML = h;
 }
 // 振休の状況（自分）: 振休の対象になる出勤ごとに、振休の日・振◆・次回へ繰越を出す
 function furiStatus(r) {
-  return r.at ? '振休 ' + esc(mdw(r.at)) : r.kibou ? '振◆ ' + esc(mdw(r.kibou))
+  return r.at ? '振休 ' + esc(mdw(r.at)) + (r.outside ? '（期間より前の勤務表）' : '') : r.kibou ? '振◆ ' + esc(mdw(r.kibou))
     : r.src === '前回繰越' ? '<b style="color:var(--red);">次回へ繰越（⚠ 前回からの繰越は今回の期間内に取るきまり）</b>' : '<b style="color:var(--orange);">次回へ繰越</b>';
 }
 function furiMineHtml(sv) {
@@ -1850,7 +1869,13 @@ let SV_CACHE = {};   // ほかの期間の勤務表（申請の一覧で、そ�
 const DAY_CAP_C = 5;
 function gridMark(mk) { return mk ? (isHourlyC(mk) ? mk : mk.length > 3 ? '振' : mk) : ''; }
 // 表のマスの中身（時間休は「有」と時刻を2段で小さく）
-function gridHtml(mk) { return isHourlyC(mk) ? '<span class="hr">有</span><span class="hr">' + esc(mk.slice(1)) + '</span>' : esc(gridMark(mk)); }
+// 振休（「1/16振」「1/16振◆」）は、何日の出勤分かを「振」の下に小さく出す
+function gridHtml(mk) {
+  if (isHourlyC(mk)) return '<span class="hr">有</span><span class="hr">' + esc(mk.slice(1)) + '</span>';
+  const i = mk ? mk.indexOf('振') : -1;
+  if (i > 0 && mk.indexOf('/') > 0) return '<span class="hr">' + esc(mk.slice(i)) + '</span><span class="hr">' + esc(mk.slice(0, i)) + '</span>';
+  return esc(gridMark(mk));
+}
 function markStyle(mk) { return TYPE_STYLE[mk] || (isHourlyC(mk) ? TYPE_STYLE['有'] : null); }
 function miniGrid(sv, names, month, o) {
   o = o || {};
@@ -1961,13 +1986,29 @@ function renderChgForm() {
   } else if (CG_KIND === 'furi') {
     const mine = CG.sv.dates.filter(d => isFuriLabelC(cellOf(me, d.date))), myCarry = carryOf(CG.sv, me);
     h = mine.length || myCarry.length
-      ? '<div class="form-row"><div><label class="f">自分の振休</label><select id="cg-my"><option value="">選んでください</option>' + mine.map(d => '<option value="' + d.date + '">' + esc(mdw(d.date)) + '（' + esc(markText(cellOf(me, d.date))) + '）</option>').join('') + carryOptions(CG.sv, me) + '</select></div>' +
+      ? '<div class="form-row"><div><label class="f">自分の振休</label><select id="cg-my"><option value="">選んでください</option>' + mine.map(d => '<option value="' + d.date + '">' + esc(mdw(d.date)) + '（' + esc(markText(cellOf(me, d.date))) + '）</option>').join('') + carryOptions(CG.sv, me) + outOption() + '</select></div>' +
         '<div><label class="f">相手</label><select id="cg-partner"><option value="">選んでください</option>' + staffOptions(me) + '</select></div>' +
         '<div><label class="f">相手の振休</label><select id="cg-pd"><option value="">先に相手を選んでください</option></select></div></div>' +
+        '<div class="mg-box" id="cg-out-box" style="display:none;"><b id="cg-out-who">期間より前の勤務表（紙）の振休</b>' +
+        '<div class="form-row"><div><label class="f">振休の日</label><input type="date" id="cg-out-date" max="' + addDaysC(CG.sv.dates[0].date, -1) + '"></div>' +
+        '<div><label class="f">何日の出勤分か（出勤日）</label><input type="date" id="cg-out-duty" max="' + addDaysC(CG.sv.dates[0].date, -1) + '"></div></div>' +
+        '<p class="hint" style="margin:2px 0;">' + esc(md(CG.sv.dates[0].date)) + 'より前の、紙の勤務表にある振休です。承認されると、この勤務表の振休の日はもう一方の人の振休（前回からの繰越として扱います）になり、紙の勤務表はシステム管理者が直します。</p></div>' +
         '<p class="hint">あなたの振休は相手の振休の日へ、相手の振休はあなたの振休の日へ移ります。それぞれ、移る先の日に勤務が入っていないことが必要です。<br>' +
         '片方に「<b>繰越</b>」（次回へ繰越の、日が決まっていない振休）を選ぶと、繰越の人が相手の振休の日に振休を取り、日が決まっていた人の振休は次回へ繰越になります。</p>' +
         (myCarry.length ? '<p class="hint">あなたの次回へ繰越の振休：' + myCarry.map(r => esc(carryText(r))).join('、') + '</p>' : '')
       : '<p class="notice">この期間に、あなたの振休（日付つき・次回へ繰越）はありません。</p>';
+  } else if (CG_KIND === 'absence') {
+    const proxyOk = isApprover() || isAdmin();
+    h = (proxyOk ? '<div class="form-row"><div><label class="f">だれの休み</label><select id="cg-for">' +
+        CG.sv.confirmed.teams.map(t => '<optgroup label="' + esc(t[0]) + '">' + t[1].map(n => '<option value="' + esc(n) + '"' + (n === me ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</optgroup>').join('') + '</select></div></div>' : '') +
+      '<div class="form-row"><div><label class="f">休んだ（休む）日</label><select id="cg-afrom"><option value="">選んでください</option>' + dateOptions(all) + '</select></div>' +
+      '<div><label class="f">まで（続けて休むとき）</label><select id="cg-ato"><option value="">1日だけ</option>' + dateOptions(all) + '</select></div></div>' +
+      '<div class="form-row"><div><label class="f">理由</label><select id="cg-cause">' + Object.keys(ABS_CAUSES).map(k => '<option value="' + k + '">' + esc(ABS_CAUSES[k]) + '</option>').join('') + '</select></div>' +
+      '<div><label class="f">休みの扱い</label><select id="cg-amark">' + Object.keys(ABS_MARKS).map(k => '<option value="' + k + '">' + esc(ABS_MARKS[k]) + '</option>').join('') + '</select></div></div>' +
+      '<div id="cg-covers"></div>' +
+      '<div style="margin:6px 0;"><label class="f" for="cg-anote">メモ（任意・承認者とシステム管理者に見えます）</label><input type="text" id="cg-anote" maxlength="200" placeholder="例：発熱のため。"></div>' +
+      '<p class="hint">平日は選んだ記号（有・病・特・欠）が勤務表に入り、土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。勤務表では赤い枠で急な休みとわかるように表示され、実績の集計で理由ごとに数えます。' +
+      '日直・夜勤・残り当番の日は、代わりに入った（入る）人を選んでください（夜勤は翌日の明も一緒に移ります）。' + (proxyOk ? '<br>承認者・システム管理者がほかの人の分を入れると、承認済みとしてすぐ勤務表に反映されます。' : '') + '</p>';
   } else if (CG_KIND === 'hourly') {
     const H = CG.hourly, onLv = d => (CG.sv.confirmed.leaves || []).some(l => l.name === me && l.from <= d.date && d.date <= l.to);
     const days = CG.sv.dates.filter(d => !d.rest && !onLv(d) && (!cellOf(me, d.date) || isHourlyC(cellOf(me, d.date))));
@@ -2000,7 +2041,7 @@ function renderChgForm() {
     const pd = document.getElementById('cg-pd'), pn = ps.value;
     const pick = CG_KIND === 'furi' ? (d => isFuriLabelC(cellOf(pn, d.date))) : (d => SWAP_DUTIES_C.indexOf(cellOf(pn, d.date)) >= 0);
     const list = pn ? CG.sv.dates.filter(pick) : [];
-    const carry = CG_KIND === 'furi' && pn ? carryOptions(CG.sv, pn) : '';
+    const carry = CG_KIND === 'furi' && pn ? carryOptions(CG.sv, pn) + outOption() : '';
     const none = CG_KIND === 'furi' ? 'この人には振休がありません' : 'この人には日直・夜勤・残り当番がありません';
     pd.innerHTML = list.length || carry ? '<option value="">選んでください</option>' + list.map(d => '<option value="' + d.date + '">' + esc(mdw(d.date)) + '　' + esc(markText(cellOf(pn, d.date))) + '</option>').join('') + carry
       : '<option value="">' + (pn ? none : '先に相手を選んでください') + '</option>';
@@ -2014,8 +2055,40 @@ function renderChgForm() {
     if (CG_KIND === 'self') syncSelfMarks();
   };
   if (CG_KIND === 'self') syncSelfMarks();
+  if (CG_KIND === 'furi') ['cg-my', 'cg-pd', 'cg-partner'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncOutBox); });
+  if (CG_KIND === 'absence') { ['cg-for', 'cg-afrom', 'cg-ato'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncAbsForm); }); syncAbsForm(); }
   const ws = document.getElementById('cg-way');
   if (ws) { ['cg-way', 'cg-hfrom', 'cg-hto', 'cg-hbrk'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncHourlyForm); }); syncHourlyForm(); }
+}
+// 振休の交換: 期間より前の勤務表（紙）の振休
+function addDaysC(iso, n) { const a = iso.split('-').map(Number), d = new Date(a[0], a[1] - 1, a[2] + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function outOption() { return '<optgroup label="期間より前の勤務表（紙）"><option value="out">期間より前の振休（日付を入れる）</option></optgroup>'; }
+function syncOutBox() {
+  const box = document.getElementById('cg-out-box'); if (!box) return;
+  const my = (document.getElementById('cg-my') || {}).value, pd = (document.getElementById('cg-pd') || {}).value, pn = (document.getElementById('cg-partner') || {}).value;
+  box.style.display = my === 'out' || pd === 'out' ? '' : 'none';
+  document.getElementById('cg-out-who').textContent = (my === 'out' && pd === 'out') ? '期間より前の振休は、片方だけ選べます' :
+    (my === 'out' ? 'あなた' : (pn || '相手') + 'さん') + 'の、期間より前の勤務表（紙）の振休';
+}
+function outValue(v) { return v === 'out' ? 'out:' + ((document.getElementById('cg-out-date') || {}).value || '') + ':' + ((document.getElementById('cg-out-duty') || {}).value || '') : v; }
+// 急な休み: 日直・夜勤・残り当番の日ごとに、代わりに入った人を選ぶ欄を出す
+function absWho() { const f = document.getElementById('cg-for'); return f ? f.value : ME.name; }
+function absRange() {
+  const f = (document.getElementById('cg-afrom') || {}).value || '', t = (document.getElementById('cg-ato') || {}).value || f;
+  return f ? CG.sv.dates.filter(d => d.date >= f && d.date <= (t < f ? f : t)) : [];
+}
+function syncAbsForm() {
+  const box = document.getElementById('cg-covers'); if (!box) return;
+  const who = absWho(), keep = {};
+  box.querySelectorAll('select[data-cv]').forEach(s => { keep[s.dataset.cv] = s.value; });
+  const duties = absRange().filter(d => SWAP_DUTIES_C.indexOf(cellOf(who, d.date)) >= 0);
+  box.innerHTML = duties.length ? '<div class="mg-box"><b>代わりに入った（入る）人</b>' + duties.map(d =>
+    '<div class="form-row" style="margin:4px 0;"><div><label class="f">' + esc(mdw(d.date)) + '　' + esc(markText(cellOf(who, d.date))) + '</label><select data-cv="' + d.date + '"><option value="">選んでください</option>' +
+    CG.sv.confirmed.teams.map(t => '<optgroup label="' + esc(t[0]) + '">' + t[1].filter(n => n !== who).map(n => {
+      const mk = cellOf(n, d.date), free = !mk || mk === '×';
+      return '<option value="' + esc(n) + '"' + (keep[d.date] === n ? ' selected' : '') + (free ? '' : ' disabled') + '>' + esc(n) + (free ? '' : '（' + esc(markText(mk)) + '）') + '</option>';
+    }).join('') + '</optgroup>').join('') + '</select></div></div>').join('') + '</div>' : '';
+  box.querySelectorAll('select[data-cv]').forEach(s => { s.addEventListener('change', () => { clearChgPreview(); renderChgGrid(); }); });
 }
 // 受け渡し: 「やってもらう」なら自分の、「引き受ける」なら相手の日直・夜勤・残り当番を並べる
 function syncHandForm() {
@@ -2078,7 +2151,11 @@ function chgPayload0() {
   if (CG_KIND === 'swap') return { kind: 'swap', partner: v('cg-partner'), myDate: v('cg-my'), partnerDate: v('cg-pd'), furiMode: CG_FURI_MODE };
   if (CG_KIND === 'hand') return { kind: 'hand', dir: v('cg-dir'), partner: v('cg-partner'), date: v('cg-hd'), furiMode: CG_FURI_MODE };
   if (CG_KIND === 'want') return { kind: 'want', label: chgLabel(), date: v('cg-my'), accept: v('cg-acc'), note: v('cg-wnote') };
-  if (CG_KIND === 'furi') return { kind: 'furi', partner: v('cg-partner'), myDate: v('cg-my'), partnerDate: v('cg-pd') };
+  if (CG_KIND === 'furi') return { kind: 'furi', partner: v('cg-partner'), myDate: outValue(v('cg-my')), partnerDate: outValue(v('cg-pd')) };
+  if (CG_KIND === 'absence') {
+    const covers = {}; document.querySelectorAll('#cg-covers select[data-cv]').forEach(s => { if (s.value) covers[s.dataset.cv] = s.value; });
+    return { kind: 'absence', for: v('cg-for'), from: v('cg-afrom'), to: v('cg-ato') || v('cg-afrom'), cause: v('cg-cause'), mark: v('cg-amark'), note: v('cg-anote'), covers: covers, furiMode: CG_FURI_MODE };
+  }
   if (CG_KIND === 'hourly') return { kind: 'hourly', date: v('cg-date'), way: v('cg-way'), from: v('cg-hfrom'), to: v('cg-hto'), brk: Number(v('cg-hbrk') || 0) };
   return { kind: 'self', date: v('cg-date'), mark: v('cg-mark') };
 }
@@ -2105,13 +2182,16 @@ async function previewChg() {
     let h = '<div class="chg-card"><b>この内容で申請します</b>（上の勤務表のオレンジのマスが変わります）' + cellsTable(r.cells) +
       (r.hoursNote ? '<p class="hint" style="margin:2px 0;">' + esc(r.hoursNote) + '</p>' : '');
     h += furiAsksHtml(r.furiAsks, 'cg-fm');
-    if (r.deviations.length) {
+    if (r.deviations.length && r.kind === 'absence') {
+      h += '<div class="dev"><b>⚠ 条件から外れます（急な休みのため、理由は要りません）</b><br>' + r.deviations.map(esc).join('<br>') + '</div>';
+    } else if (r.deviations.length) {
       h += '<div class="dev"><b>⚠ 条件から外れます</b><br>' + r.deviations.map(esc).join('<br>') + '</div>' +
         '<label class="f" for="cg-reason">理由（必須・5文字以上）</label><textarea id="cg-reason" style="min-height:70px;" placeholder="例：家族の通院の付き添いのため。交代できる人がいなかったため。"></textarea>' +
         '<p class="hint">理由は、システム管理者と承認者（とあなた）だけが見られます。交代の相手には見えません。</p>';
     }
-    h += '<p class="hint">' + (r.partner ? r.partner + 'さんの承認 → 承認者の承認' : '承認者の承認') + 'で、勤務表に反映されます。</p>' +
-      '<button class="btn btn-green" onclick="submitChg()">申請する</button></div>';
+    const direct = r.kind === 'absence' && r.proxy && (isAdmin() || !(r.absence && r.absence.covers.some(c => c.name === ME.name)));
+    h += '<p class="hint">' + (direct ? '代わりに入れるため、承認済みとしてすぐ勤務表に反映されます。' : (r.partner ? r.partner + 'さんの承認 → 承認者の承認' : '承認者の承認') + 'で、勤務表に反映されます。') + '</p>' +
+      '<button class="btn btn-green" onclick="submitChg()">' + (direct ? '勤務表に入れる' : r.kind === 'absence' ? '届ける' : '申請する') + '</button></div>';
     pv.innerHTML = h;
     pv.querySelectorAll('input[type=radio][name^=cg-fm]').forEach(rb => { rb.onchange = () => { CG_FURI_MODE = rb.value; previewChg(); }; });
   } catch (e) { pv.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; CGG.cells = null; renderChgGrid(); }
@@ -2195,17 +2275,21 @@ function renderChgGrid() {
   if (!el || !CG || !CG.sv.confirmed || !CG_KIND) { if (el) el.innerHTML = ''; return; }
   const v = id => (document.getElementById(id) || {}).value || '';
   const me = ME.name, partner = v('cg-partner');
-  const day = id => v(id).indexOf('carry:') === 0 ? '' : v(id);   // 繰越の振休は日がないので選択の印を付けない
+  const day = id => v(id).indexOf('carry:') === 0 || v(id) === 'out' ? '' : v(id);   // 繰越・期間より前の振休は日がないので選択の印を付けない
   const sel = {};
   if (day('cg-my')) sel[me + '|' + day('cg-my')] = 1;
   if (v('cg-date')) sel[me + '|' + v('cg-date')] = 1;
   if (partner && day('cg-pd')) sel[partner + '|' + day('cg-pd')] = 1;
   if (v('cg-hd')) { const giver = v('cg-dir') === 'take' ? partner : me; if (giver) sel[giver + '|' + v('cg-hd')] = 1; }
+  if (CG_KIND === 'absence') absRange().forEach(d => { sel[absWho() + '|' + d.date] = 1; });
   const keys = monthKeys(CG.sv.dates);
-  const pickMonth = day('cg-my') || v('cg-date') || day('cg-pd') || v('cg-hd');
+  const pickMonth = day('cg-my') || v('cg-date') || day('cg-pd') || v('cg-hd') || v('cg-afrom');
   if (!CGG.month || keys.indexOf(CGG.month) < 0) CGG.month = pickMonth ? pickMonth.slice(0, 7) : keys[0];
-  const names = CGG.all ? [].concat.apply([], CG.sv.confirmed.teams.map(t => t[1])) : [me].concat(partner ? [partner] : []);
-  const hint = CG_KIND === 'self' || CG_KIND === 'hourly' || CG_KIND === 'want' ? '自分の行のマスを押すと、その日を選べます。'
+  const covers = [...document.querySelectorAll('#cg-covers select[data-cv]')].map(s => s.value).filter(x => x);
+  const names = CGG.all ? [].concat.apply([], CG.sv.confirmed.teams.map(t => t[1]))
+    : CG_KIND === 'absence' ? [absWho()].concat(covers.filter((x, i, a) => a.indexOf(x) === i && x !== absWho())) : [me].concat(partner ? [partner] : []);
+  const hint = CG_KIND === 'absence' ? (document.getElementById('cg-for') ? '休んだ人の行のマスを押すと、その日を選べます（続けて別の日を押すと「まで」になります）。「全員」でほかの人のマスを押すと、その人の休みになります。' : '自分の行のマスを押すと、その日を選べます（続けて別の日を押すと「まで」になります）。')
+    : CG_KIND === 'self' || CG_KIND === 'hourly' || CG_KIND === 'want' ? '自分の行のマスを押すと、その日を選べます。'
     : CG_KIND === 'hand' ? '自分の日直・夜勤・残り当番のマスを押すと「やってもらう」、相手の行のマスを押すと「引き受ける」になります。「全員」でほかの人のマスを押すと、その人が相手になります。'
     : '自分の' + (CG_KIND === 'furi' ? '振休' : '日直・夜勤・残り当番') + 'のマスを押すと「自分」の欄に、相手の行のマスを押すと「相手」の欄に入ります。「全員」でほかの人のマスを押すと、その人が相手になります。';
   el.innerHTML = '<div class="mg-box"><div class="toolbar" style="margin-bottom:6px;"><div class="tabs" id="cgg-tabs" style="margin:0;"></div>' +
@@ -2228,6 +2312,15 @@ function chgGridClick(n, d) {
   const okMark = mk => CG_KIND === 'furi' ? isFuriLabelC(mk) : SWAP_DUTIES_C.indexOf(mk) >= 0;
   const what = CG_KIND === 'furi' ? '日付つきの振休' : '日直・夜勤・残り当番';
   clearChgPreview();
+  if (CG_KIND === 'absence') {
+    const fs = document.getElementById('cg-for');
+    if (n !== absWho()) { if (!fs) { say('自分の行のマスを押してください。'); return; } fs.value = n; }
+    const f = document.getElementById('cg-afrom'), t = document.getElementById('cg-ato');
+    if (!f.value || t.value || d <= f.value || fs && fs.dataset.last !== n) { setSel('cg-afrom', d); t.value = ''; } else setSel('cg-ato', d);
+    if (fs) fs.dataset.last = n;
+    syncAbsForm(); renderChgGrid();
+    return;
+  }
   if (CG_KIND === 'hand') {
     if (SWAP_DUTIES_C.indexOf(cellOf(n, d)) < 0) { say(mdw(d) + 'は' + (n === me ? 'あなた' : n + 'さん') + 'の日直・夜勤・残り当番ではありません。'); return; }
     document.getElementById('cg-dir').value = n === me ? 'give' : 'take';
@@ -2254,8 +2347,9 @@ function chgGridClick(n, d) {
 async function submitChg() {
   const rs = document.getElementById('cg-reason');
   try {
-    await call('chgCreate', Object.assign({ reason: rs ? rs.value : '' }, CG_PAYLOAD));
-    alert(CG_PAYLOAD.kind === 'want' ? '募集しました。申し出があると、お知らせで知らせます。' : '申請しました。' + (CG_PAYLOAD.partner ? CG_PAYLOAD.partner + 'さんの承認を待っています。' : '承認者の承認を待っています。'));
+    const res = await call('chgCreate', Object.assign({ reason: rs ? rs.value : '' }, CG_PAYLOAD));
+    alert(CG_PAYLOAD.kind === 'want' ? '募集しました。申し出があると、お知らせで知らせます。' : res.status === 'approved' ? '勤務表に入れました（承認済み）。' :
+      (CG_PAYLOAD.kind === 'absence' ? '届けました。' : '申請しました。') + (CG_PAYLOAD.partner ? CG_PAYLOAD.partner + 'さんの承認を待っています。' : '承認者の承認を待っています。'));
     CG_KIND = null;
     await loadChg();
   } catch (e) { alert(e.message); }
@@ -2294,6 +2388,8 @@ function renderChgList(elId, list, mode) {
       (c.label && CHG_SV && (CHG_SV.schedules || []).length > 1 ? '<span class="hint">（' + esc(c.label) + '）</span>' : '') + '</div>' +
       (c.kind === 'want' ? '<div>対象：' + esc(wantCellsText(c.cells)) + '（' + esc((c.want && c.want.acceptLabel) || '') + '）</div>' : cellsTable(c.cells)) +
       (c.want && c.want.note ? '<div class="reason">ひとこと：' + esc(c.want.note) + '</div>' : '') +
+      (c.absence ? '<div class="reason">急な休み：' + esc(c.absence.causeLabel) + '・' + esc(c.absence.mark) + (c.absence.note ? '　メモ：' + esc(c.absence.note) : '') + (c.absence.proxy ? '　（' + esc(c.absence.by) + 'さんが代理入力）' : '') + '</div>' : '') +
+      (c.outside ? '<div class="hint" style="color:var(--orange);">期間より前の勤務表（紙）の振休との交換です。承認されたら、紙の勤務表はシステム管理者が直します。</div>' : '') +
       (CHG_SV && CHG_SV.confirmed && c.kind !== 'want' ? '<button class="btn btn-gray btn-sm" data-mg="' + c.id + '">勤務表で確認 ▼</button><div class="mg-box" id="mg-' + c.id + '" style="display:none;"></div>' : '') +
       (c.deviations.length ? '<div class="dev">⚠ 条件から外れます：' + c.deviations.map(esc).join('／') + '</div>' : '') +
       (c.reason ? '<div class="reason">理由：' + esc(c.reason) + '</div>' : '') +
@@ -2384,7 +2480,7 @@ async function loadChgAdm() {
    実績の集計・分析（承認者・システム管理者）
    ============================================================ */
 let ST = null, ST_TAB = 'overview', ST_SORT = null;
-const ST_TABS = [['overview', '全体（月別・年度）'], ['persons', '個人別'], ['diff', '確定版と実績の違い'], ['changes', '勤務変更'], ['hourly', '時間休']];
+const ST_TABS = [['overview', '全体（月別・年度）'], ['persons', '個人別'], ['diff', '確定版と実績の違い'], ['changes', '勤務変更'], ['hourly', '時間休'], ['absence', '急な休み']];
 const ST_COLOR = { yu: '#70AD47', natsu: '#F4B183', toku: '#A5A5A5', furi: '#B4A7D6', hourlyH: '#C5E0B4', nichoku: '#5B9BD5', yakin: '#1F4E79', zan: '#9DC3E6' };
 async function loadStats(scope) {
   document.getElementById('st-body').innerHTML = '<p class="hint">集計しています…</p>';
@@ -2405,7 +2501,7 @@ function renderStats() {
   tabs.querySelectorAll('button').forEach(b => { b.onclick = () => { ST_TAB = b.dataset.k; renderStats(); }; });
   const body = document.getElementById('st-body');
   if (!ST.days) { body.innerHTML = '<p class="notice">集計できる、確定した勤務表がまだありません。</p>'; return; }
-  body.innerHTML = { overview: stOverview, persons: stPersons, diff: stDiff, changes: stChanges, hourly: stHourly }[ST_TAB]();
+  body.innerHTML = { overview: stOverview, persons: stPersons, diff: stDiff, changes: stChanges, hourly: stHourly, absence: stAbsence }[ST_TAB]();
   body.querySelectorAll('th.sort').forEach(th => { th.onclick = () => {
     const k = th.dataset.k; ST_SORT = ST_SORT && ST_SORT.k === k ? { k: k, desc: !ST_SORT.desc } : { k: k, desc: true }; renderStats();
   }; });
@@ -2427,8 +2523,8 @@ function stOverview() {
   const tile = (v, k) => '<div class="tile"><div class="v">' + v + '</div><div class="k">' + k + '</div></div>';
   let h = '<div class="tiles">' + tile(t.days + '日', '平日 ' + t.weekdays + '日／土日祝 ' + t.restDays + '日') + tile(t.nichoku, '日直（回）') + tile(t.yakin, '夜勤（回）') + tile(t.zan, '残り当番（回）') +
     tile(t.restAvg + '人', '平日の休み 1日平均（最大 ' + t.restMax + '人）') + tile(t.overDays + '日', '平日の休みが' + ST.cap + '人を超えた日') +
-    tile(t.yu + '日', '有給（1日）') + tile(t.hourlyH + '時間', '時間休（' + t.hourlyN + '回）') + tile(t.changes + '件', '承認された勤務変更（条件外 ' + t.deviations + '件）') + tile(t.changedCells, '確定後に変更があったマス（延べ）') + '</div>';
-  h += '<h3 class="st">休みの延べ人数（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['yu', '有', ST_COLOR.yu], ['natsu', '夏', ST_COLOR.natsu], ['toku', '特', ST_COLOR.toku], ['furi', '振休', ST_COLOR.furi]]);
+    tile(t.yu + '日', '有給（1日）') + tile(t.hourlyH + '時間', '時間休（' + t.hourlyN + '回）') + tile(t.changes + '件', '承認された勤務変更（条件外 ' + t.deviations + '件）') + tile(t.changedCells, '確定後に変更があったマス（延べ）') + tile((t.sudden || 0) + '日', '急な休み（延べ）') + '</div>';
+  h += '<h3 class="st">休みの延べ人数（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['yu', '有', ST_COLOR.yu], ['natsu', '夏', ST_COLOR.natsu], ['toku', '特', ST_COLOR.toku], ['furi', '振休', ST_COLOR.furi], ['byo', '病', '#A61E4D'], ['ketsu', '欠', '#555555']]);
   h += '<h3 class="st">当番の回数（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['nichoku', '日直', ST_COLOR.nichoku], ['yakin', '夜勤', ST_COLOR.yakin], ['zan', '残当', ST_COLOR.zan]]);
   h += '<h3 class="st">平日の休み 1日平均（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['restAvg', '平日の休み（人／日）', '#ED7D31']]);
   h += '<h3 class="st">月別の集計</h3><div class="scroll" style="max-height:none;"><table class="st"><tr><th class="l">月</th><th>日数</th><th>平日</th><th>土日祝</th>' +
@@ -2436,7 +2532,7 @@ function stOverview() {
     ST.monthly.concat([t]).map(m => '<tr class="' + (m === t ? 'tot' : '') + '"><td class="l">' + stMonth(m.month) + '</td><td>' + m.days + '</td><td>' + m.weekdays + '</td><td>' + m.restDays + '</td>' +
       ST.cols.filter(c => c[0] !== 'work').map(c => '<td>' + (m[c[0]] || '') + '</td>').join('') + '<td>' + m.restAvg + '</td><td class="' + (m.restMax > ST.cap ? 'bad' : '') + '">' + m.restMax + '</td>' +
       '<td class="' + (m.overDays ? 'bad' : '') + '">' + (m.overDays || '') + '</td><td>' + (m.changes || '') + '</td><td>' + (m.deviations || '') + '</td><td>' + (m.changedCells || '') + '</td></tr>').join('') + '</table></div>';
-  h += '<p class="hint">「休み」は有・夏・特・振休（×と長期休暇は含めません）。時間休は休み人数に数えません。勤務変更は、変更する最初の日の月で数えます。</p>';
+  h += '<p class="hint">「休み」は有・夏・特・振休（×と長期休暇は含めません）。平日の休み人数には病・欠も数えます。時間休は休み人数に数えません。急な休みは、勤務の日を休んだ日数（土日祝の当番を休んだ日を含む）です。勤務変更は、変更する最初の日の月で数えます。</p>';
   return h;
 }
 const ST_PCOLS = () => ST.cols.concat([['maxStreak', '最長連続勤務'], ['req', '勤務変更の申請(承認)'], ['recv', '交代などを受けた'], ['changedCells', '変更があったマス']]);
@@ -2500,6 +2596,24 @@ function stHourly() {
   h += stBars(rows, r => r.name, [['total', '時間休（時間）', ST_COLOR.hourlyH]]);
   return h;
 }
+// 急な休み: 人×理由、月別、一覧
+function stAbsence() {
+  const A = ST.absence, causes = A.causes;
+  if (!A.list.length) return '<p class="hint" style="margin-top:6px;">この範囲に急な休みはありません。</p>';
+  const byCause = {}; A.list.forEach(x => { byCause[x.cause] = (byCause[x.cause] || 0) + 1; });
+  let h = '<div class="tiles"><div class="tile"><div class="v">' + A.list.length + '日</div><div class="k">急な休み（延べ）</div></div>' +
+    '<div class="tile"><div class="v">' + A.byPerson.length + '人</div><div class="k">休んだ人</div></div>' +
+    causes.filter(c => byCause[c]).map(c => '<div class="tile"><div class="v">' + byCause[c] + '日</div><div class="k">' + esc(c) + '</div></div>').join('') + '</div>';
+  h += '<h3 class="st">月別</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['sudden', '急な休み（日）', '#A61E4D']]);
+  h += '<h3 class="st">人ごと（理由・休みの扱い）</h3><div class="scroll" style="max-height:50vh;"><table class="st"><tr><th class="l">名前</th><th class="l">チーム</th><th>計</th>' +
+    causes.map(c => '<th>' + esc(c) + '</th>').join('') + A.marks.concat(['休み']).map(m => '<th>' + esc(m) + '</th>').join('') + '</tr>' +
+    A.byPerson.map(p => '<tr><td class="l"><b>' + esc(p.name) + '</b></td><td class="l">' + esc(p.team) + '</td><td><b>' + p.total + '</b></td>' +
+      causes.map(c => '<td>' + (p.byCause[c] || '') + '</td>').join('') + A.marks.concat(['休み']).map(m => '<td>' + (p.byMark[m] || '') + '</td>').join('') + '</tr>').join('') + '</table></div>';
+  h += '<h3 class="st">一覧</h3><div class="scroll" style="max-height:50vh;"><table class="st"><tr><th class="l">日付</th><th class="l">名前</th><th class="l">理由</th><th class="l">勤務表</th><th class="l">代わりに入った人</th><th class="l">代理入力</th></tr>' +
+    A.list.map(x => '<tr><td class="l">' + esc(mdw(x.date)) + '</td><td class="l">' + esc(x.name) + '</td><td class="l">' + esc(x.cause) + '</td><td class="l">' + esc(stCellText(x.mark, x.rest)) + '</td><td class="l">' + esc(x.covers) + '</td><td class="l">' + esc(x.by) + '</td></tr>').join('') + '</table></div>';
+  h += '<p class="hint">「急な休み」で届けた日です（あとで取り消したものは数えません）。「休み」は土日祝の当番を休んだ日です。</p>';
+  return h;
+}
 /* ---- 自分の集計（だれでも）---- */
 let MS = null;
 async function loadMyStats(scope) {
@@ -2532,6 +2646,9 @@ function renderMyStats() {
   const ks = Object.keys(MS.kinds);
   h += '<h3 class="st">勤務変更</h3>' + (ks.length ? '<table class="st"><tr><th class="l">種類</th><th>自分の申請</th><th>頼まれた</th><th>承認された</th></tr>' +
     ks.map(k => { const x = MS.kinds[k]; return '<tr><td class="l">' + esc(x.label) + '</td><td>' + x.mine + '</td><td>' + x.toMe + '</td><td>' + x.approved + '</td></tr>'; }).join('') + '</table>' : '<p class="hint">この範囲の勤務変更はありません。</p>');
+  // 急な休み
+  if ((MS.absence || []).length) h += '<h3 class="st">急な休み（' + MS.absence.length + '日）</h3><table class="st"><tr><th class="l">日付</th><th class="l">理由</th><th class="l">勤務表</th><th class="l">代わりに入った人</th></tr>' +
+    MS.absence.map(x => '<tr><td class="l">' + esc(mdw(x.date)) + '</td><td class="l">' + esc(x.cause) + '</td><td class="l">' + esc(stCellText(x.mark, x.rest)) + '</td><td class="l">' + esc(x.covers) + '</td></tr>').join('') + '</table>';
   // 確定版と実績の違い
   h += '<h3 class="st">確定したときから変わった自分のマス</h3>' + (MS.diff.length ? '<table class="st"><tr><th class="l">日付</th><th class="l">確定版</th><th></th><th class="l">実績</th><th class="l">変更の種類</th></tr>' +
     MS.diff.map(x => '<tr><td class="l">' + esc(mdw(x.date)) + '</td><td class="l">' + esc(stCellText(x.confirmed, x.rest)) + '</td><td>→</td><td class="l"><b>' + esc(stCellText(x.actual, x.rest)) + '</b></td><td class="l">' + esc(x.kind) + '</td></tr>').join('') + '</table>' : '<p class="hint">変わったマスはありません。</p>');
@@ -2576,6 +2693,9 @@ async function exportStats() {
   add('時間休', [['名前', 'チーム'].concat(months.map(stMonth)).concat(['計'])].concat(ST.persons.map(p => {
     const v = months.map(mo => (ST.hourly[p.name] || {})[mo] || 0); return [p.name, p.team].concat(v).concat([v.reduce((a, b) => a + b, 0)]);
   }).filter(r => r[r.length - 1])));
+  const A = ST.absence;
+  add('急な休み', [['日付', '名前', 'チーム', '理由', '勤務表', '代わりに入った人', '代理入力']].concat(A.list.map(x => [x.date, x.name, x.team, x.cause, stCellText(x.mark, x.rest), x.covers, x.by]))
+    .concat([[], ['名前', 'チーム', '計'].concat(A.causes).concat(A.marks).concat(['休み'])]).concat(A.byPerson.map(p => [p.name, p.team, p.total].concat(A.causes.map(c => p.byCause[c] || 0)).concat(A.marks.concat(['休み']).map(m => p.byMark[m] || 0)))));
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

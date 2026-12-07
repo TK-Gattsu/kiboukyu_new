@@ -39,7 +39,9 @@ const TABLES = {
   // 勤務変更（確定後の交代・振休の交換・自分の勤務の変更）。cells は [{name, date, before, after}] のJSON
   changes:  ['id', 'kind', 'requester', 'requesterId', 'partner', 'status', 'cells', 'summary', 'deviations', 'reason',
              'createdAt', 'updatedAt', 'partnerAt', 'partnerBy', 'approverAt', 'approverBy', 'rejectedBy', 'note', 'appliedAt',
-             'revertOf', 'revertedBy', 'want', 'offeredAt', 'requesterAt', 'label'],
+             'revertOf', 'revertedBy', 'want', 'offeredAt', 'requesterAt', 'label', 'absence', 'furiAdj'],
+  // absence＝急な休みの内容 {cause, mark, note, from, to, covers:[{date, name}], by} のJSON
+  // furiAdj＝期間より前（紙の勤務表）の振休との交換で、前回繰越・期間の外で使った振休を直す内容 {carryAdd, carryDel, outAdd, outDel} のJSON
   // label＝どの勤務表（確定版の期間名）への変更か（今の勤務表と次の勤務表（仮）を同時に扱うため。古い行は空で、日付から決める）
   // want＝募集の元の内容 {date, accept, note, cells, summary} のJSON／offeredAt＝だれかが申し出た日時／requesterAt＝交代の申し出を募集した人が受けた日時
   // アプリ内のお知らせ（勤務変更の承認依頼・承認・却下・取り消しなど）。to は名前、link は開く画面
@@ -48,7 +50,7 @@ const TABLES = {
 
 // ---- 勤務表のきまり（勤務表作成アプリと同じ）----
 const DAY_CAP = 5;                                   // 平日の休みは1日5人まで
-const COUNT_MARKS = ['特', '夏', '有', '業', '出'];   // ＋「振」を含むもの（×・研は数えない）
+const COUNT_MARKS = ['特', '夏', '有', '業', '出', '病', '欠'];   // ＋「振」を含むもの（×・研は数えない）
 const ADMIN_ONLY_TYPES = ['業', '研', '出'];          // スタッフ本人は申請できない（システム管理者が入れる）
 const HOLIDAYS = {
   '2025-01-01':'元日','2025-01-13':'成人の日','2025-02-11':'建国記念の日','2025-02-23':'天皇誕生日','2025-02-24':'振替休日',
@@ -76,11 +78,12 @@ const ROUND_STATUS = ['before', 'open', 'adjust', 'closed'];
 //       furi＝振休の交換（2人の振休の日を入れ替える。片方は次回への繰越の振休でもよい）／self＝自分の勤務の変更
 //       hourly＝時間休／revert＝承認後の取り消し（承認済みの申請を元に戻す。元の申請と同じ人の承認が必要）
 //       want＝募集（相手を決めずに、自分の日直・夜勤・残り当番の交代・引き受けを全員に募る。だれかが申し出ると swap か hand になる）
+//       absence＝急な休み（病欠など、あとからの届けも可。日直・夜勤・残り当番の日は代わりに入った人も記録。承認者・システム管理者の代理入力はそのまま承認済み）
 // status: wait_partner（受け手の承認待ち）→ wait_approver（承認者の承認待ち）→ approved（承認・実績に反映）
 //         rejected（却下）／withdrawn（申請者が取り下げ）
 //         募集: recruiting（募集中）→ 引き受けの申し出なら wait_approver、交代の申し出なら wait_requester（申請者の確認待ち）→ wait_approver
 //               申請者が断る・申し出た人が取り消すと recruiting に戻る（元の募集の内容は want 列に残す）
-const CHANGE_KINDS = { swap: '交代', hand: '受け渡し', furi: '振休の交換', self: '自分の勤務の変更', hourly: '時間休', revert: '承認後の取り消し', want: '募集' };
+const CHANGE_KINDS = { swap: '交代', hand: '受け渡し', furi: '振休の交換', self: '自分の勤務の変更', hourly: '時間休', revert: '承認後の取り消し', want: '募集', absence: '急な休み' };
 const CHANGE_STATUS = { recruiting: '募集中', wait_requester: '申請者の確認待ち', wait_partner: '受け手の承認待ち', wait_approver: '承認者の承認待ち',
   approved: '承認済み', rejected: '却下', withdrawn: '取り下げ' };
 const PENDING_STATUS = ['recruiting', 'wait_requester', 'wait_partner', 'wait_approver'];   // 終わっていない申請（同じマスに新しい申請を出せない）
@@ -88,6 +91,10 @@ const WANT_ACCEPT = { any: '交代でも引き受けでもよい', hand: '引き
 const SWAP_MARKS = ['', '×', '○', '入', '明', '残'];              // 交代で入れ替えられる記号
 const SWAP_DUTIES = ['○', '入', '残'];                           // 交代で渡す・引き受ける勤務（日直・夜勤・残り当番）
 const SELF_MARKS = ['', '有', '夏', '特', '業', '出', '研', '×'];   // 自分の勤務の変更で使える記号
+// 急な休み: 勤務表に入れる記号（休みの扱い）と理由。理由は集計で使う（勤務表には記号だけが出る）
+const ABSENCE_MARKS = { '有': '有（年次有給休暇）', '病': '病（病気休暇）', '特': '特（特別休暇）', '欠': '欠（欠勤）' };
+const ABSENCE_CAUSES = { sick: '本人の病気・けが', child: '子の看護', family: '家族の看護・介護', bereave: '忌引', other: 'その他' };
+const ABSENCE_MAX_DAYS = 31;
 const MAX_STREAK = 6;                                            // 連続勤務は6日まで
 const FURI_AFTER_DAYS = 14, FURI_BEFORE_DAYS = 7;                // 振休の付与期限
 
@@ -559,8 +566,8 @@ const ACTIONS = {
       });
     }
     const fs = furiState_(doc, act.data);
-    delete doc._prev; delete doc._key;
-    return { confirmed: Object.assign({}, doc, { data: act.data }), changed: act.changed, dates: dates, schedules: schedulesInfo_(list),
+    delete doc._prev; delete doc._out; delete doc._key;
+    return { confirmed: Object.assign({}, doc, { data: act.data }), changed: act.changed, sudden: act.sudden, dates: dates, schedules: schedulesInfo_(list),
       furi: { rights: fs.rights, orphans: fs.orphans, kibouUnmatched: fs.kibouUnmatched } };
   } },
 
@@ -576,15 +583,31 @@ const ACTIONS = {
     // 同じマスに承認待ちの申請があれば受け付けない（先に承認・却下・取り下げを済ませる）
     checkBusy_(ch.cells, '');
     const reason = String(p.reason || '').trim();
-    if (ch.deviations.length && reason.length < 5) throw new Error('条件から外れる変更のため、理由を5文字以上で書いてください。');
+    // 急な休みは、条件から外れても理由は要らない（休んだことの記録のため）
+    if (ch.deviations.length && reason.length < 5 && ch.kind !== 'absence') throw new Error('条件から外れる変更のため、理由を5文字以上で書いてください。');
     const now = new Date().toISOString();
-    const row = { id: Utilities.getUuid().slice(0, 8), kind: ch.kind, requester: me.name, requesterId: me.id, partner: ch.partner || '',
+    const row = { id: Utilities.getUuid().slice(0, 8), kind: ch.kind, requester: ch.who || me.name, requesterId: ch.proxy ? '' : me.id, partner: ch.partner || '',
       status: ch.kind === 'want' ? 'recruiting' : ch.partner ? 'wait_partner' : 'wait_approver', cells: JSON.stringify(ch.cells), summary: ch.summary,
-      deviations: JSON.stringify(ch.deviations), reason: ch.deviations.length || ch.kind === 'revert' ? reason.slice(0, 500) : '', createdAt: now, updatedAt: now, revertOf: ch.revertOf || '', label: conf.label,
-      want: ch.want ? JSON.stringify(Object.assign({ cells: ch.cells, summary: ch.summary }, ch.want)) : '' };
+      deviations: JSON.stringify(ch.deviations), reason: (ch.deviations.length && ch.kind !== 'absence') || ch.kind === 'revert' ? reason.slice(0, 500) : '', createdAt: now, updatedAt: now, revertOf: ch.revertOf || '', label: conf.label,
+      want: ch.want ? JSON.stringify(Object.assign({ cells: ch.cells, summary: ch.summary }, ch.want)) : '',
+      absence: ch.absence ? JSON.stringify(ch.absence) : '', furiAdj: ch.furiAdj ? JSON.stringify(ch.furiAdj) : '' };
+    // 承認者・システム管理者が代わりに入れた急な休みは、そのまま承認済みにして反映する（代わりに入った人が自分のときはシステム管理者だけ）
+    const coverNames = ch.absence ? ch.absence.covers.map(c => c.name) : [];
+    if (ch.kind === 'absence' && ch.proxy && (hasRole_(me, 'sysadmin') || coverNames.indexOf(me.name) < 0)) {
+      Object.assign(row, { status: 'approved', approverAt: now, approverBy: me.name + '（代理入力）', appliedAt: now });
+      writeRow_('changes', row);
+      applyToState_(ch.cells, null, conf);
+      [row.requester].concat(coverNames).filter((v, i, a) => a.indexOf(v) === i).forEach(n => notify_(n, me.name + 'さんが急な休みを勤務表に入れました：' + ch.summary, 'chg', row.id, me));
+      log_(me, '急な休みの代理入力', ch.summary);
+      return publicChange_(row, me);
+    }
     writeRow_('changes', row);
     const kl = CHANGE_KINDS[ch.kind];
-    if (ch.kind === 'want') {
+    if (ch.kind === 'absence') {
+      notifyApprovers_(row, row.requester + 'さんの「急な休み」' + (ch.proxy ? '（' + me.name + 'さんが代理入力）' : '') + 'が承認者の承認待ちになりました：' + ch.summary, me);
+      coverNames.filter((v, i, a) => a.indexOf(v) === i).forEach(n => notify_(n, row.requester + 'さんの急な休みで、あなたが代わりに入る（入った）記録が申請されました：' + ch.summary, 'chg', row.id, me));
+      if (ch.proxy) notify_(row.requester, me.name + 'さんが、あなたの急な休みを入れました（承認待ち）：' + ch.summary, 'chg', row.id, me);
+    } else if (ch.kind === 'want') {
       // 募集: その日に引き受けられそうな人（その日が空いていて、長期休暇でない人）全員に知らせる
       wantCandidates_(conf, actual_(conf).data, row).forEach(n => notify_(n, me.name + 'さんが、勤務を代わってくれる人を募集しています：' + ch.summary +
         (ch.want.note ? '（' + ch.want.note + '）' : '') + '。「勤務変更・追加の申請」の「募集中の勤務」から申し出られます。', 'chg', row.id, me));
@@ -646,7 +669,8 @@ const ACTIONS = {
       if (ok) { r.status = 'wait_approver'; r.partnerAt = now; r.partnerBy = me.name + (r.partner !== me.name ? '（システム管理者が代理）' : ''); }
     } else if (r.status === 'wait_approver') {
       if (!approver) throw new Error('承認者だけが承認できます。');
-      if (!admin && (r.requester === me.name || r.partner === me.name)) throw new Error('自分が関わる変更は、ほかの承認者かシステム管理者が承認します。');
+      const covers = r.absence ? (JSON.parse(r.absence).covers || []).map(c => c.name) : [];
+      if (!admin && (r.requester === me.name || r.partner === me.name || covers.indexOf(me.name) >= 0)) throw new Error('自分が関わる変更は、ほかの承認者かシステム管理者が承認します。');
       if (ok) {
         // 申請したときから勤務表が変わっていないか確かめてから反映する
         const conf = confOfRow_(r);
@@ -662,7 +686,7 @@ const ACTIONS = {
           if (!orig || orig.revertedBy) throw new Error('取り消す元の申請が見つからないか、すでに取り消されています。');
         }
         r.status = 'approved'; r.approverAt = now; r.approverBy = me.name; r.appliedAt = now;
-        applyToState_(cells);
+        applyToState_(cells, r.furiAdj ? JSON.parse(r.furiAdj) : null, conf);
         if (orig) { orig.revertedBy = r.id; orig.updatedAt = now; writeRow_('changes', orig); }
       }
     } else {
@@ -673,6 +697,7 @@ const ACTIONS = {
     writeRow_('changes', r);
     // お知らせ: 申請者・相手（・取り消された元の申請の申請者）、承認者の番になったら承認者に
     const kl = CHANGE_KINDS[r.kind], who = [r.requester].concat(r.partner ? [r.partner] : []);
+    if (r.absence) (JSON.parse(r.absence).covers || []).forEach(c => { if (who.indexOf(c.name) < 0) who.push(c.name); });   // 急な休みで代わりに入った人
     if (r.kind === 'revert') { const o = rows_('changes').find(x => x.id === r.revertOf); if (o && who.indexOf(o.requester) < 0) who.push(o.requester); }
     if (r.status === 'wait_approver' && from === 'wait_requester') {
       notify_(r.partner, r.requester + 'さんが、あなたの交代の申し出を受けました。次は承認者の承認です：' + r.summary, 'chgme', r.id, me);
@@ -768,7 +793,8 @@ const ACTIONS = {
     });
     return { scope: st.scope, scopes: st.scopes, cols: st.cols, from: st.from, to: st.to, days: st.days, hourlyCap: st.hourlyCap,
       months: st.monthly.map(m => m.month), me: mine,
-      diff: st.diff.filter(x => x.name === me.name), hourly: st.hourly[me.name] || {}, kinds: kinds };
+      diff: st.diff.filter(x => x.name === me.name), hourly: st.hourly[me.name] || {}, kinds: kinds,
+      absence: st.absence.list.filter(x => x.name === me.name) };
   } },
 
   // ---- お知らせ ----
@@ -1017,6 +1043,7 @@ function rows_(name) {
   return out;
 }
 function writeRow_(name, obj) {
+  if (name === 'changes') ADJ_ROWS = null;
   const sh = sheet_(name);
   const head = TABLES[name];
   const vals = [head.map(k => obj[k] === undefined || obj[k] === null ? '' : String(obj[k]))];
@@ -1044,6 +1071,11 @@ function addDays_(iso, n) {
   return d.getFullYear() + '-' + pad2_(d.getMonth() + 1) + '-' + pad2_(d.getDate());
 }
 function confRest_(conf, d) { const w = dowOf_(d); return w === 0 || w === 6 || !!conf.holidays[d]; }
+// 期間より前（紙の勤務表）の振休 'out:振休の日:出勤日' → {date, duty}
+function parseOutFuri_(v) {
+  const m = String(v || '').match(/^out:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/);
+  return m ? { date: m[1], duty: m[2] } : null;
+}
 function isFuriLabel_(mk) { return /^\d{1,2}\/\d{1,2}振$/.test(String(mk || '')); }
 function furiDuty_(mk, conf) {
   // 「M/D振」の出勤日（期間に近い年）
@@ -1074,16 +1106,47 @@ function prevCarry_(conf) {
   conf._prev = same && Array.isArray(s.prev_carryover) ? s.prev_carryover : [];
   return conf._prev;
 }
-function furiState_(conf, data) {
+// 期間の外（前の勤務表）で使った振休 [{name, duty, date}]（勤務表作成アプリの furi_outside と同じ）
+function furiOutside_(conf) {
+  if (Array.isArray(conf.furiOutside)) return conf.furiOutside;
+  if (conf._out) return conf._out;
+  const st = docGet_('state'), s = (st && st.settings) || {};
+  const same = s.period && conf.period && stableJson_(s.period) === stableJson_(conf.period);
+  conf._out = same && Array.isArray(s.furi_outside) ? s.furi_outside : [];
+  return conf._out;
+}
+// 前回繰越・期間の外で使った振休を直す（何度重ねても同じになるように、あれば足さない・なければ消さない）
+function applyAdj_(ex, a) {
+  if (!a) return ex;
+  const same = (x, c) => x.name === c.name && x.duty === c.duty;
+  (a.carryDel || []).forEach(c => { const i = ex.carry.findIndex(x => same(x, c)); if (i >= 0) ex.carry.splice(i, 1); });
+  (a.carryAdd || []).forEach(c => { if (!ex.carry.some(x => same(x, c))) ex.carry.push({ name: c.name, duty: c.duty }); });
+  (a.outDel || []).forEach(c => { const i = ex.out.findIndex(x => same(x, c)); if (i >= 0) ex.out.splice(i, 1); });
+  (a.outAdd || []).forEach(c => { if (!ex.out.some(x => same(x, c))) ex.out.push({ name: c.name, duty: c.duty, date: c.date }); });
+  return ex;
+}
+function invertAdj_(a) { return { carryAdd: a.carryDel || [], carryDel: a.carryAdd || [], outAdd: a.outDel || [], outDel: a.outAdd || [] }; }
+// 確定版の前回繰越・期間の外で使った振休に、確定後に承認された変更（と申請中の adj）を重ねる
+let ADJ_ROWS = null;
+function furiExtra_(conf, adj) {
+  const ex = { carry: prevCarry_(conf).map(c => ({ name: c.name, duty: String(c.duty) })), out: furiOutside_(conf).map(o => Object.assign({}, o)) };
+  if (!ADJ_ROWS) ADJ_ROWS = rows_('changes').filter(r => r.status === 'approved' && r.furiAdj).sort((a, b) => a.appliedAt < b.appliedAt ? -1 : 1);
+  ADJ_ROWS.filter(r => r.appliedAt > conf.confirmedAt && (r.label ? r.label === conf.label : true)).forEach(r => applyAdj_(ex, JSON.parse(r.furiAdj)));
+  return applyAdj_(ex, adj);
+}
+function furiState_(conf, data, adj) {
   const dates = periodDates_(conf.period);
   const names = [].concat.apply([], conf.teams.map(t => t[1]));
-  const rights = prevCarry_(conf).filter(c => c && c.duty && names.indexOf(c.name) >= 0)
+  const ex = furiExtra_(conf, adj);
+  const rights = ex.carry.filter(c => c && c.duty && names.indexOf(c.name) >= 0)
     .map(c => ({ name: c.name, duty: String(c.duty), src: '前回繰越', at: '', kibou: '' }));
   dates.forEach(d => {
     if (!confRest_(conf, d)) return;
     names.forEach(n => { const mk = (data[n] || {})[d]; if (FURI_SRC[mk]) rights.push({ name: n, duty: d, src: FURI_SRC[mk], at: '', kibou: '' }); });
   });
   rights.sort((a, b) => a.duty < b.duty ? -1 : a.duty > b.duty ? 1 : 0);
+  // 期間の外（前の勤務表）で取った振休
+  ex.out.forEach(o => { const r = rights.find(x => x.name === o.name && x.duty === o.duty && !x.at); if (r) { r.at = o.date; r.outside = true; } });
   const open = r => !r.at && !r.kibou;
   const orphans = [], kibous = [];
   // 1) 置いてある振休（M/D振）と、同じ人・同じ出勤日の権利を対応づける
@@ -1252,10 +1315,11 @@ function hourlyCap_(cfg) { return Number(cfg.yearDays) * Number(cfg.dayHours); }
 // ---- 実績の集計（第5段階）----
 // 集計する項目（勤務表の記号 → 項目）
 const ST_COLS = [['nichoku', '日直'], ['yakin', '夜勤'], ['zan', '残当'], ['yu', '有'], ['hourlyN', '時間休(回)'], ['hourlyH', '時間休(時間)'],
-  ['natsu', '夏'], ['toku', '特'], ['furi', '振休'], ['batsu', '×'], ['shutcho', '出'], ['gyomu', '業'], ['kenshu', '研'], ['leave', '長期休暇'], ['work', '勤務日数']];
+  ['natsu', '夏'], ['toku', '特'], ['furi', '振休'], ['batsu', '×'], ['shutcho', '出'], ['gyomu', '業'], ['kenshu', '研'], ['byo', '病'], ['ketsu', '欠'],
+  ['sudden', '急な休み(日)'], ['leave', '長期休暇'], ['work', '勤務日数']];
 function stCat_(mk) {
   if (!mk) return '';
-  const m = { '○': 'nichoku', '入': 'yakin', '明': 'ake', '残': 'zan', '有': 'yu', '夏': 'natsu', '特': 'toku', '×': 'batsu', '出': 'shutcho', '業': 'gyomu', '研': 'kenshu' }[mk];
+  const m = { '○': 'nichoku', '入': 'yakin', '明': 'ake', '残': 'zan', '有': 'yu', '夏': 'natsu', '特': 'toku', '×': 'batsu', '出': 'shutcho', '業': 'gyomu', '研': 'kenshu', '病': 'byo', '欠': 'ketsu' }[mk];
   if (m) return m;
   if (String(mk).indexOf('振') >= 0) return 'furi';
   if (isHourly_(mk)) return 'hourly';
@@ -1315,7 +1379,7 @@ function statsBuild_(scope) {
   const onLeave = (D, n, d) => D.leaves.some(l => l.name === n && l.from <= d && d <= l.to);
   const zero = () => { const o = {}; ST_COLS.forEach(c => { o[c[0]] = 0; }); return o; };
   const monthOf = d => d.slice(0, 7);
-  const months = [], M = {}, P = {};
+  const months = [], M = {}, P = {}, SUD = {}, sudList = [];
   const person = n => (P[n] = P[n] || Object.assign(zero(), { name: n, team: team[n] || '', maxStreak: 0, cur: 0, last: '', changedCells: 0, req: 0, recv: 0, byMonth: {} }));
   dates.forEach(d => {
     const D = day[d], mo = monthOf(d);
@@ -1326,7 +1390,17 @@ function statsBuild_(scope) {
     D.names.forEach(n => {
       const pp = person(n), mk = (D.act[n] || {})[d] || '';
       const bm = pp.byMonth[mo] = pp.byMonth[mo] || zero();   // 一人ずつの月別（自分の集計用）
-      if (D.via[n + '|' + d]) { pp.changedCells++; m.changedCells++; }
+      const vr = D.via[n + '|' + d];
+      if (vr) { pp.changedCells++; m.changedCells++; }
+      // 急な休み（最後にこのマスを変えたのが本人の急な休み）
+      const va = vr && vr.kind === 'absence' && vr.requester === n ? JSON.parse(vr.absence || '{}') : null;
+      if (va && va.from <= d && d <= va.to && !onLeave(D, n, d)) {
+        const a = va, cl = ABSENCE_CAUSES[a.cause] || 'その他';
+        pp.sudden++; m.sudden++; bm.sudden++;
+        const sp = SUD[n] = SUD[n] || { name: n, team: team[n] || '', total: 0, byCause: {}, byMark: {} };
+        sp.total++; sp.byCause[cl] = (sp.byCause[cl] || 0) + 1; const mk2 = mk || '休み'; sp.byMark[mk2] = (sp.byMark[mk2] || 0) + 1;
+        sudList.push({ date: d, name: n, team: team[n] || '', mark: mk || '', rest: D.rest, cause: cl, id: vr.id, by: a.proxy ? a.by : '', covers: (a.covers || []).filter(c => c.date === d).map(c => c.name).join('・') });
+      }
       let work = false;
       if (onLeave(D, n, d)) { pp.leave++; m.leave++; bm.leave++; }
       else {
@@ -1405,31 +1479,52 @@ function statsBuild_(scope) {
     changes: { byKind: byKind, deviations: devs.reverse(), byRequester: Object.keys(byReq).map(k => byReq[k]).sort((a, b) => b.total - a.total),
       count: chs.length, avgApprovalHours: apprN ? Math.round(apprHours / apprN * 10) / 10 : null },
     hourly: hourly,
+    absence: { causes: Object.keys(ABSENCE_CAUSES).map(k => ABSENCE_CAUSES[k]), marks: Object.keys(ABSENCE_MARKS), list: sudList,
+      byPerson: Object.keys(SUD).map(k => SUD[k]).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)) },
   };
+}
+// 急な休みで休みになったマス（最後にそのマスを変えたのが急な休みの申請で、休んだ本人のマス）→ {cause, mark}
+function suddenOf_(by) {
+  const out = {};
+  Object.keys(by).forEach(k => {
+    const r = by[k];
+    if (r.kind !== 'absence' || k.split('|')[0] !== r.requester) return;
+    const a = JSON.parse(r.absence || '{}'), d = k.split('|')[1];
+    if (!(a.from <= d && d <= a.to)) return;   // 休んだ日だけ（夜勤の翌日の明・付け替えた振休の日は除く）
+    out[k] = { cause: ABSENCE_CAUSES[a.cause] || '', mark: a.mark || '' };
+  });
+  return out;
 }
 // 確定版に、確定後に承認された変更を順に重ねる
 function actual_(conf) {
   const data = JSON.parse(JSON.stringify(conf.data || {}));
-  const changed = {}, dset = new Set(periodDates_(conf.period));
+  const changed = {}, by = {}, dset = new Set(periodDates_(conf.period));
   rows_('changes').filter(r => r.status === 'approved' && r.appliedAt > conf.confirmedAt && (r.label ? r.label === conf.label : true))
     .sort((a, b) => a.appliedAt < b.appliedAt ? -1 : 1)
     .forEach(r => JSON.parse(r.cells).filter(x => dset.has(x.date)).forEach(x => {
       data[x.name] = data[x.name] || {};
       if (x.after) data[x.name][x.date] = x.after; else delete data[x.name][x.date];
       changed[x.name + '|' + x.date] = 1;
+      by[x.name + '|' + x.date] = r;
     }));
-  return { data: data, changed: changed };
+  return { data: data, changed: changed, sudden: suddenOf_(by) };
 }
 // 承認した変更を勤務表作成アプリのデータにも入れる（再配布で抜け落ちないように）
-function applyToState_(cells) {
+function applyToState_(cells, adj, conf) {
   const state = docGet_('state');
   if (!state) return;
   const data = state.schedule = state.schedule || {};
-  const st = state.settings || {};
+  const st = state.settings = state.settings || {};
+  // 期間より前（紙の勤務表）の振休との交換: 前回繰越・期間の外で取った振休も直す（同じ期間の勤務表のときだけ）
+  const adjDone = !!adj && !!conf && !!st.period && stableJson_(st.period) === stableJson_(conf.period);
+  if (adjDone) {
+    const ex = applyAdj_({ carry: (st.prev_carryover || []).slice(), out: (st.furi_outside || []).slice() }, adj);
+    st.prev_carryover = ex.carry; st.furi_outside = ex.out;
+  }
   // 次の期間の作成を始めていたら、今の期間の変更は勤務表作成アプリのデータには入れない（確定版＋変更が記録になる）
   const sset = new Set(periodDates_(st.period));
   cells = cells.filter(x => sset.has(x.date));
-  if (!cells.length) return;
+  if (!cells.length) { if (adjDone) saveState_(state); return; }
   cells.forEach(x => {
     data[x.name] = data[x.name] || {};
     if (x.after) data[x.name][x.date] = x.after; else delete data[x.name][x.date];
@@ -1454,8 +1549,11 @@ function buildChange_(conf, act, me, p) {
   if (!CHANGE_KINDS[kind]) throw new Error('変更の種類を選んでください。');
   const dates = periodDates_(conf.period), dateSet = new Set(dates);
   const roster = [].concat.apply([], conf.teams.map(t => t[1]));
-  const name = me.name;
-  if (kind !== 'revert' && roster.indexOf(name) < 0) throw new Error('あなたの名前（' + name + '）が勤務表の名簿にありません。システム管理者に確認してください。');
+  // 急な休みは、承認者・システム管理者がほかの人の分を代わりに入れられる（p.for）
+  const proxy = kind === 'absence' && !!p.for && String(p.for) !== me.name;
+  if (proxy && !hasRole_(me, 'approver') && !hasRole_(me, 'sysadmin')) throw new Error('ほかの人の急な休みは、承認者とシステム管理者だけが入れられます。');
+  const name = proxy ? String(p.for) : me.name;
+  if (kind !== 'revert' && roster.indexOf(name) < 0) throw new Error((proxy ? name + 'さん' : 'あなたの名前（' + name + '）') + 'が勤務表の名簿にありません。システム管理者に確認してください。');
   const cell = (n, d) => (act[n] || {})[d] || '';
   const onLeave = (n, d) => (conf.leaves || []).some(l => l.name === n && l.from <= d && d <= l.to);
   const named = { '○': '日直', '入': '夜勤', '残': '残り当番' };
@@ -1467,7 +1565,7 @@ function buildChange_(conf, act, me, p) {
   };
   const isFree = mk => mk === '' || mk === '×';
   const cells = [];
-  let partner = '', summary = '', hoursNote = '', revertOf = '', furiAsks = [], want = null;
+  let partner = '', summary = '', hoursNote = '', revertOf = '', furiAsks = [], want = null, furiAdj = null, absence = null, notes = [];
   if (kind === 'revert') {
     // 承認後の取り消し: 承認済みの申請のマスを、申請前の内容に戻す（その後にマスが変わっていないこと）
     const orig = rows_('changes').find(r => r.id === String(p.of || ''));
@@ -1489,7 +1587,9 @@ function buildChange_(conf, act, me, p) {
     partner = orig.partner || '';
     if (partner === name) partner = orig.requester;   // 念のため（相手側が取り消すことはできないが、システム管理者のとき）
     revertOf = orig.id;
+    if (orig.furiAdj) furiAdj = invertAdj_(JSON.parse(orig.furiAdj));   // 紙の勤務表の振休との交換は、前回繰越なども元に戻す
     summary = '取り消し：' + orig.summary;
+    if (orig.furiAdj) notes.push('紙の勤務表の振休も元に戻すよう、システム管理者が直します');
   } else if (kind === 'swap' || kind === 'furi' || kind === 'hand') {
     partner = String(p.partner || '');
     if (!partner || roster.indexOf(partner) < 0) throw new Error('相手を選んでください。');
@@ -1553,8 +1653,32 @@ function buildChange_(conf, act, me, p) {
   } else if (kind === 'furi') {
     const myV = String(p.myDate || ''), pV = String(p.partnerDate || '');
     const myC = myV.indexOf('carry:') === 0 ? myV.slice(6) : '', pC = pV.indexOf('carry:') === 0 ? pV.slice(6) : '';
+    const myO = parseOutFuri_(myV), pO = parseOutFuri_(pV);
     if (myC && pC) throw new Error('次回へ繰越の振休どうしは交換できません（どちらも日が決まっていないため）。');
-    if (myC || pC) {
+    if (myO && pO) throw new Error('期間より前の振休どうしの交換は、紙の勤務表で行ってください。');
+    if ((myO || pO) && (myC || pC)) throw new Error('期間より前の振休は、日付のある振休と交換してください（次回へ繰越の振休とは交換できません）。');
+    if (myV.indexOf('out:') === 0 && !myO || pV.indexOf('out:') === 0 && !pO) throw new Error('期間より前の振休の日と、何日の出勤分かを入れてください。');
+    if (myO || pO) {
+      // 期間より前（紙の勤務表）の振休との交換: 紙の振休の人がアプリの振休の日に休み、アプリの振休の人が紙の振休の日に休む。
+      // アプリでは、紙の振休の出勤日を前回繰越に足し、アプリの振休の権利は「期間の外で取った」ことにする（前回繰越なら前回繰越から外す）
+      const o = myO || pO, outN = myO ? name : partner, appN = myO ? partner : name, X = myO ? pV : myV;
+      const start = dates[0], lb = cell(appN, X), who = n => n === name ? 'あなた' : n + 'さん';
+      if (!dateSet.has(X) || !isFuriLabel_(lb)) throw new Error((appN === name ? '自分' : '相手') + 'の振休の日を選んでください。');
+      if (!(o.date < start)) throw new Error('期間より前の振休の日は、' + md_(start) + 'より前の日を入れてください。');
+      if (!(o.duty < start)) throw new Error('期間より前の振休の出勤日は、' + md_(start) + 'より前の日を入れてください。');
+      if (daysBetween_(o.duty, o.date) > 366 || daysBetween_(o.date, start) > 366) throw new Error('期間より前の振休の日付を確かめてください。');
+      if (cell(outN, X)) throw new Error(md_(X) + 'は' + who(outN) + 'に「' + cell(outN, X) + '」が入っているため、その日に振休を移せません。');
+      if (onLeave(outN, X)) throw new Error(md_(X) + 'は' + who(outN) + 'の長期休暇の期間です。');
+      const ex = furiExtra_(conf, null);
+      if (ex.carry.some(c => c.name === outN && c.duty === o.duty))
+        throw new Error(md_(o.duty) + '出勤分の振休は、' + who(outN) + 'の前回からの繰越としてこの勤務表に入っています。日付のある振休として選んでください。');
+      const da = furiDuty_(lb, conf);
+      furiAdj = { carryAdd: [{ name: outN, duty: o.duty }], carryDel: [], outAdd: [], outDel: [] };
+      if (da < start) furiAdj.carryDel.push({ name: appN, duty: da }); else furiAdj.outAdd.push({ name: appN, duty: da, date: o.date });
+      cells.push({ name: appN, date: X, before: lb, after: '' }, { name: outN, date: X, before: '', after: furiLabelOf_(o.duty) });
+      summary = outN + 'の振休 ' + md_(o.date) + '（期間より前・' + md_(o.duty) + '出勤分）→' + md_(X) + '、' + appN + 'の振休 ' + md_(X) + '（' + md_(da) + '出勤分）→' + md_(o.date) + '（期間より前）';
+      notes.push(md_(o.date) + 'は期間より前の勤務表（紙）の日です。承認されたら、紙の勤務表はシステム管理者が直します');
+    } else if (myC || pC) {
       // 繰越の振休との交換: 繰越の人がその日に振休を取り、日が決まっていた人の振休は次回へ繰越になる
       const fs = furiState_(conf, act);
       const isCarry = (n, duty) => fs.carry.some(r => r.name === n && r.duty === duty);
@@ -1580,6 +1704,49 @@ function buildChange_(conf, act, me, p) {
                  { name: partner, date: pDate, before: pLb, after: '' }, { name: partner, date: myDate, before: '', after: pLb });
       summary = name + 'の振休 ' + md_(myDate) + '→' + md_(pDate) + '、' + partner + 'の振休 ' + md_(pDate) + '→' + md_(myDate);
     }
+  } else if (kind === 'absence') {
+    // 急な休み: その日の勤務（平日の勤務・時間休・出張・研修・業務、日直・夜勤・残り当番）を休みにする。
+    // 平日は選んだ記号（有・病・特・欠）、土日祝は「休み」（空き）にする。日直・夜勤・残り当番は代わりに入った人に移す
+    const mk = String(p.mark || ''), cause = String(p.cause || '');
+    if (!ABSENCE_MARKS[mk]) throw new Error('休みの扱い（有・病・特・欠）を選んでください。');
+    if (!ABSENCE_CAUSES[cause]) throw new Error('理由を選んでください。');
+    const from = String(p.from || ''), to = String(p.to || p.from || '');
+    if (!dateSet.has(from) || !dateSet.has(to) || to < from) throw new Error('休んだ（休む）日を、この勤務表の期間の中で選んでください。');
+    const range = dates.filter(d => d >= from && d <= to);
+    if (range.length > ABSENCE_MAX_DAYS) throw new Error('一度に入れられるのは' + ABSENCE_MAX_DAYS + '日までです（長く休むときは、システム管理者が長期休暇として入れます）。');
+    const covers = p.covers && typeof p.covers === 'object' ? p.covers : {};
+    const who = n => n === me.name ? 'あなた' : n + 'さん';
+    const done = {}, used = [], cvText = [];
+    const put = (n, d, after) => { cells.push({ name: n, date: d, before: cell(n, d), after: after }); done[n + '|' + d] = 1; };
+    range.forEach(d => {
+      if (done[name + '|' + d] || onLeave(name, d)) return;
+      const cur = cell(name, d), rest = confRest_(conf, d);
+      const off = rest ? '' : mk;
+      if (SWAP_DUTIES.indexOf(cur) >= 0) {
+        // 日直・夜勤・残り当番: 代わりに入った人（夜勤は翌日の明も）
+        const cv = String(covers[d] || '');
+        if (!cv) throw new Error(md_(d) + 'の' + named[cur] + 'を、代わりにした（する）人を選んでください。');
+        cvText.push(md_(d) + named[cur] + '→' + cv);
+        if (cv === name || roster.indexOf(cv) < 0) throw new Error(md_(d) + 'の' + named[cur] + 'を代わりにした人を、名簿から選んでください。');
+        span(name, d).forEach(d2 => {
+          const cm = cell(cv, d2);
+          if (onLeave(cv, d2)) throw new Error(md_(d2) + 'は' + cv + 'さんの長期休暇の期間です。');
+          if (!isFree(cm)) throw new Error(md_(d2) + 'は' + cv + 'さんに「' + cm + '」が入っているため、代わりに入れません（その人の勤務も変わるときは、先に勤務変更をしてください）。');
+          const r2 = confRest_(conf, d2), inRange = range.indexOf(d2) >= 0;
+          put(name, d2, d2 === d ? off : inRange ? (r2 ? '' : mk) : '');
+          cells.push({ name: cv, date: d2, before: cm, after: cell(name, d2) === '明' && d2 !== d ? '明' : cur });
+          used.push({ date: d2, name: cv });
+        });
+        return;
+      }
+      if (cur === '明') return;   // 夜勤明けの日は、もともと勤務がない
+      if (rest ? ['業', '出', '研'].indexOf(cur) < 0 : !(cur === '' || isHourly_(cur) || ['業', '出', '研'].indexOf(cur) >= 0)) return;   // もともと休みの日
+      put(name, d, off);
+    });
+    if (!cells.length) throw new Error('選んだ日に、休みにする勤務がありません（もともと休み・振休・長期休暇の日は入れません）。');
+    summary = name + ' ' + md_(from) + (to !== from ? '〜' + md_(to) : '') + '：急な休み（' + ABSENCE_CAUSES[cause] + '・' + mk + '）' +
+      (cvText.length ? '、代わり：' + cvText.join('・') : '');
+    absence = { cause: cause, mark: mk, note: String(p.note || '').trim().slice(0, 200), from: from, to: to, covers: used, by: me.name, proxy: proxy };
   } else if (kind === 'hourly') {
     // 時間休: 平日の勤務の日（空きマス）に「有12-17」を入れる／時刻を変える／取り消す
     const cfg = hourlyCfg_();
@@ -1624,8 +1791,8 @@ function buildChange_(conf, act, me, p) {
     const empty = rest ? '休み' : '勤務';
     summary = name + ' ' + md_(d) + '：' + (from || empty) + ' → ' + (to || empty);
   }
-  // 交代・受け渡しで振休の権利が人から人へ移るときは、置いてある振休も付け替える
-  if (kind === 'swap' || kind === 'hand') {
+  // 交代・受け渡し・急な休みで振休の権利が人から人へ移る（なくなる）ときは、置いてある振休も付け替える
+  if (kind === 'swap' || kind === 'hand' || kind === 'absence') {
     const ff = furiFollow_(conf, act, cells, p.furiMode);
     ff.cells.forEach(x => {
       if (cells.some(y => y.name === x.name && y.date === x.date)) throw new Error(x.name + 'さんの' + md_(x.date) + 'の振休を付け替えられません。システム管理者に相談してください。');
@@ -1635,13 +1802,14 @@ function buildChange_(conf, act, me, p) {
     furiAsks = ff.asks;
   }
   // 前回からの繰越の振休は、今回の期間内に必ず取る（また次回へ繰り越す変更は受け付けない）
-  const fb = furiState_(conf, act), fa = furiState_(conf, applyCells_(act, cells));
+  if (notes.length) summary += '（' + notes.join('。') + '）';
+  const fb = furiState_(conf, act), fa = furiState_(conf, applyCells_(act, cells), furiAdj);
   const reCarry = fa.carry.filter(r => r.src === '前回繰越' && fb.rights.some(y => y.src === '前回繰越' && y.name === r.name && y.duty === r.duty && (y.at || y.kibou)));
   if (reCarry.length) throw new Error(reCarry.map(r => r.name + 'さんの前回からの繰越の振休（' + md_(r.duty) + '出勤分）').join('、') +
     'が、また次回へ繰り越しになるため申請できません。前回からの繰越の振休は、今回の期間内に必ず取ります。');
   checkRequests_(conf, cells);
   checkWithState_(conf, cells);
-  const deviations = deviations_(conf, act, cells);
+  const deviations = deviations_(conf, act, cells, { adj: furiAdj, absence: kind === 'absence' });
   const hcfg = hourlyCfg_();
   cells.forEach(x => {
     x.rest = confRest_(conf, x.date);   // 画面で空きマスを「勤務」「休み」と書き分けるため
@@ -1649,7 +1817,8 @@ function buildChange_(conf, act, me, p) {
     if (isHourly_(x.before) && x.beforeHours === undefined) x.beforeHours = recordedHours_(x.name, x.date, x.before, hcfg);
     if (isHourly_(x.after) && x.afterHours === undefined) x.afterHours = hourlyHours_(hcfg, x.after);
   });
-  return { kind: kind, partner: partner, cells: cells, summary: summary, deviations: deviations, hoursNote: hoursNote, revertOf: revertOf, furiAsks: furiAsks, want: want };
+  return { kind: kind, partner: partner, cells: cells, summary: summary, deviations: deviations, hoursNote: hoursNote, revertOf: revertOf, furiAsks: furiAsks, want: want,
+    furiAdj: furiAdj, absence: absence, who: name, proxy: proxy };
 }
 // 同じマスに終わっていない申請（募集中を含む）があれば受け付けない（skipId＝自分自身の行）
 function checkBusy_(cells, skipId) {
@@ -1792,7 +1961,9 @@ function wantedFor_(all, me) {
   });
 }
 // 変更によって新しく起きる、きまりから外れること
-function deviations_(conf, act, cells) {
+// opts.adj＝期間より前の振休との交換で直す前回繰越など／opts.absence＝急な休み（休みの人数・連続勤務は数えない）
+function deviations_(conf, act, cells, opts) {
+  opts = opts || {};
   const after = JSON.parse(JSON.stringify(act));
   cells.forEach(x => { after[x.name] = after[x.name] || {}; if (x.after) after[x.name][x.date] = x.after; else delete after[x.name][x.date]; });
   const dates = periodDates_(conf.period);
@@ -1803,7 +1974,7 @@ function deviations_(conf, act, cells) {
   cells.forEach(x => { if (people.indexOf(x.name) < 0) people.push(x.name); if (days.indexOf(x.date) < 0) days.push(x.date); });
   // 1) 平日の休みが上限を超える
   days.forEach(d => {
-    if (confRest_(conf, d)) return;
+    if (confRest_(conf, d) || opts.absence) return;
     const cnt = data => names.filter(n => !onLeave(n, d) && isCountMark_((data[n] || {})[d])).length;
     const b = cnt(act), a = cnt(after);
     if (a > DAY_CAP && a > b) out.push(md_(d) + 'の休みが' + a + '人になり、上限（' + DAY_CAP + '人）を超えます');
@@ -1819,7 +1990,7 @@ function deviations_(conf, act, cells) {
   const longest = (data, n) => { let best = 0, cur = 0; dates.forEach(d => { cur = isWork(data, n, d) ? cur + 1 : 0; best = Math.max(best, cur); }); return best; };
   people.forEach(n => {
     const b = longest(act, n), a = longest(after, n);
-    if (a > MAX_STREAK && a > b) out.push(n + 'さんが' + a + '日連続の勤務になります（' + MAX_STREAK + '日まで）');
+    if (a > MAX_STREAK && a > b && !opts.absence) out.push(n + 'さんが' + a + '日連続の勤務になります（' + MAX_STREAK + '日まで）');
     dates.forEach(d => {
       const nx = addDays_(d, 1);
       const bad = data => (data[n] || {})[d] === '明' && dates.indexOf(nx) >= 0 && isWork(data, n, nx) && ((data[n] || {})[nx] || '') !== '入';
@@ -1827,6 +1998,11 @@ function deviations_(conf, act, cells) {
     });
   });
   // 4) 振休の付与期限（前回繰越の振休は、期間内に置けばよいので対象外。勤務表作成アプリと同じ）
+  ((opts.adj || {}).outAdd || []).forEach(o => {
+    const diff = daysBetween_(o.duty, o.date);
+    if (diff > FURI_AFTER_DAYS || diff < -FURI_BEFORE_DAYS)
+      out.push(o.name + 'さんの振休（' + md_(o.duty) + '出勤分）が期間より前の' + md_(o.date) + 'になり、付与期限（出勤後' + FURI_AFTER_DAYS + '日・前' + FURI_BEFORE_DAYS + '日）を外れます');
+  });
   cells.forEach(x => {
     if (!isFuriLabel_(x.after)) return;
     const duty = furiDuty_(x.after, conf);
@@ -1836,7 +2012,7 @@ function deviations_(conf, act, cells) {
       out.push(x.name + 'さんの振休（' + md_(duty) + '出勤分）が' + md_(x.date) + 'になり、付与期限（出勤後' + FURI_AFTER_DAYS + '日・前' + FURI_BEFORE_DAYS + '日）を外れます');
   });
   // 5) 振休: 振休・振◆に対応する出勤がなくなる（前回繰越をまた繰り越す変更は、buildChange_ で受け付けない）
-  const fb = furiState_(conf, act), fa = furiState_(conf, after);
+  const fb = furiState_(conf, act), fa = furiState_(conf, after, opts.adj);
   const key = o => o.name + '|' + o.date;
   const ob = fb.orphans.map(key), kb = fb.kibouUnmatched.map(key);
   fa.orphans.filter(o => ob.indexOf(key(o)) < 0).forEach(o => out.push(o.name + 'さんの' + md_(o.date) + 'の振休（' + o.label + '）に対応する出勤がなくなります'));
@@ -1866,7 +2042,9 @@ function publicChange_(r, me) {
     deviations: JSON.parse(r.deviations || '[]'), reason: canSeeReason ? r.reason : (r.reason ? '（理由は管理者だけが見られます）' : ''),
     createdAt: r.createdAt, updatedAt: r.updatedAt, partnerAt: r.partnerAt, partnerBy: r.partnerBy, approverAt: r.approverAt,
     approverBy: r.approverBy, rejectedBy: r.rejectedBy, note: r.note, revertOf: r.revertOf || '', revertedBy: r.revertedBy || '',
-    want: want, offeredAt: r.offeredAt || '', requesterAt: r.requesterAt || '', label: r.label || '' };
+    want: want, offeredAt: r.offeredAt || '', requesterAt: r.requesterAt || '', label: r.label || '',
+    absence: r.absence ? (a => ({ causeLabel: ABSENCE_CAUSES[a.cause] || '', mark: a.mark, note: canSeeReason || (a.covers || []).some(c => c.name === me.name) ? a.note || '' : '', by: a.by, proxy: !!a.proxy }))(JSON.parse(r.absence)) : null,
+    outside: !!r.furiAdj };
 }
 
 // 勤務表（state）を保存するたびに版（rev）を1つ上げる。作成画面の自動保存が古い内容で上書きしないための目印
@@ -1878,7 +2056,7 @@ function saveState_(state) {
 // 確定版の中身（版の番号・日時・確定した人を除いた部分）
 function confirmBody_(pl) {
   return { period: pl.period, teams: pl.teams, data: pl.data, jimu: pl.jimu || {}, holidays: pl.holidays || {},
-    dutyTeam: pl.dutyTeam || {}, leaves: pl.leaves || [], prevCarry: prevCarry_(pl) };
+    dutyTeam: pl.dutyTeam || {}, leaves: pl.leaves || [], prevCarry: prevCarry_(pl), furiOutside: furiOutside_(pl) };
 }
 // 項目の並び順によらず同じ中身なら同じ文字列にする（比べる用）
 function stableJson_(v) {
