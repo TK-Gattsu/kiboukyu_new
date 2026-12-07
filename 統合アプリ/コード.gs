@@ -50,7 +50,7 @@ const TABLES = {
 
 // ---- 勤務表のきまり（勤務表作成アプリと同じ）----
 const DAY_CAP = 5;                                   // 平日の休みは1日5人まで
-const COUNT_MARKS = ['特', '夏', '有', '業', '出', '病', '欠'];   // ＋「振」を含むもの（×・研は数えない）
+const COUNT_MARKS = ['特', '夏', '有', '業', '出'];   // ＋「振」を含むもの（×・研は数えない）
 const ADMIN_ONLY_TYPES = ['業', '研', '出'];          // スタッフ本人は申請できない（システム管理者が入れる）
 const HOLIDAYS = {
   '2025-01-01':'元日','2025-01-13':'成人の日','2025-02-11':'建国記念の日','2025-02-23':'天皇誕生日','2025-02-24':'振替休日',
@@ -91,8 +91,8 @@ const WANT_ACCEPT = { any: '交代でも引き受けでもよい', hand: '引き
 const SWAP_MARKS = ['', '×', '○', '入', '明', '残'];              // 交代で入れ替えられる記号
 const SWAP_DUTIES = ['○', '入', '残'];                           // 交代で渡す・引き受ける勤務（日直・夜勤・残り当番）
 const SELF_MARKS = ['', '有', '夏', '特', '業', '出', '研', '×'];   // 自分の勤務の変更で使える記号
-// 急な休み: 勤務表に入れる記号（休みの扱い）と理由。理由は集計で使う（勤務表には記号だけが出る）
-const ABSENCE_MARKS = { '有': '有（年次有給休暇）', '病': '病（病気休暇）', '特': '特（特別休暇）', '欠': '欠（欠勤）' };
+// 急な休み: 勤務表に入れる記号（休みの扱い。今ある記号だけ）と理由。勤務表のマスは記号のままで、画面では「有・急」のように出す
+const ABSENCE_MARKS = { '有': '有（年次有給休暇）', '特': '特（特別休暇）', '夏': '夏（夏期休暇）' };
 const ABSENCE_CAUSES = { sick: '本人の病気・けが', child: '子の看護', family: '家族の看護・介護', bereave: '忌引', other: 'その他' };
 const ABSENCE_MAX_DAYS = 31;
 const MAX_STREAK = 6;                                            // 連続勤務は6日まで
@@ -1315,11 +1315,11 @@ function hourlyCap_(cfg) { return Number(cfg.yearDays) * Number(cfg.dayHours); }
 // ---- 実績の集計（第5段階）----
 // 集計する項目（勤務表の記号 → 項目）
 const ST_COLS = [['nichoku', '日直'], ['yakin', '夜勤'], ['zan', '残当'], ['yu', '有'], ['hourlyN', '時間休(回)'], ['hourlyH', '時間休(時間)'],
-  ['natsu', '夏'], ['toku', '特'], ['furi', '振休'], ['batsu', '×'], ['shutcho', '出'], ['gyomu', '業'], ['kenshu', '研'], ['byo', '病'], ['ketsu', '欠'],
+  ['natsu', '夏'], ['toku', '特'], ['furi', '振休'], ['batsu', '×'], ['shutcho', '出'], ['gyomu', '業'], ['kenshu', '研'],
   ['sudden', '急な休み(日)'], ['leave', '長期休暇'], ['work', '勤務日数']];
 function stCat_(mk) {
   if (!mk) return '';
-  const m = { '○': 'nichoku', '入': 'yakin', '明': 'ake', '残': 'zan', '有': 'yu', '夏': 'natsu', '特': 'toku', '×': 'batsu', '出': 'shutcho', '業': 'gyomu', '研': 'kenshu', '病': 'byo', '欠': 'ketsu' }[mk];
+  const m = { '○': 'nichoku', '入': 'yakin', '明': 'ake', '残': 'zan', '有': 'yu', '夏': 'natsu', '特': 'toku', '×': 'batsu', '出': 'shutcho', '業': 'gyomu', '研': 'kenshu' }[mk];
   if (m) return m;
   if (String(mk).indexOf('振') >= 0) return 'furi';
   if (isHourly_(mk)) return 'hourly';
@@ -1706,9 +1706,9 @@ function buildChange_(conf, act, me, p) {
     }
   } else if (kind === 'absence') {
     // 急な休み: その日の勤務（平日の勤務・時間休・出張・研修・業務、日直・夜勤・残り当番）を休みにする。
-    // 平日は選んだ記号（有・病・特・欠）、土日祝は「休み」（空き）にする。日直・夜勤・残り当番は代わりに入った人に移す
+    // 平日は選んだ記号（有・特・夏）、土日祝は「休み」（空き）にする。日直・夜勤・残り当番は代わりに入った人に移す
     const mk = String(p.mark || ''), cause = String(p.cause || '');
-    if (!ABSENCE_MARKS[mk]) throw new Error('休みの扱い（有・病・特・欠）を選んでください。');
+    if (!ABSENCE_MARKS[mk]) throw new Error('休みの扱い（有・特・夏）を選んでください。');
     if (!ABSENCE_CAUSES[cause]) throw new Error('理由を選んでください。');
     const from = String(p.from || ''), to = String(p.to || p.from || '');
     if (!dateSet.has(from) || !dateSet.has(to) || to < from) throw new Error('休んだ（休む）日を、この勤務表の期間の中で選んでください。');

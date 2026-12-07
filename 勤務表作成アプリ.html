@@ -125,8 +125,6 @@ tr.total-row td { background: #F0F0F0; font-size: 11px; color: #555; cursor: def
 .mk-特 { color: #555555; background: #EEEEEE; }
 .mk-夏 { color: #BF5B00; background: #FCE4C0; }
 .mk-有 { color: #276221; background: #E2EFDA; }
-.mk-病 { color: #A61E4D; background: #F8D7E3; }
-.mk-欠 { color: #333333; background: #E0E0E0; }
 .mk-振 { color: #7B5EA7; background: #EAD8F5; font-size: 10px; }
 .mk-x  { color: #CC0000; background: #FADBD8; }
 .mk-出 { color: #883300; background: #FADBD8; }
@@ -694,8 +692,8 @@ function saveCustomHolidays() {
   localStorage.setItem("kinmu_custom_holidays", JSON.stringify([...CUSTOM_HOLIDAYS]));
 }
 
-const MARKS = ["特","夏","有","振◆","振","×","出","業","研","入","明","残","病","欠"];   // 病＝病気休暇・欠＝欠勤（統合アプリの「急な休み」でも入る）
-const COUNT_MARKS = new Set(["特","夏","有","業","出","病","欠"]); // ＋「振」で始まるもの（×は休みとしてカウントしない）
+const MARKS = ["特","夏","有","振◆","振","×","出","業","研","入","明","残"];
+const COUNT_MARKS = new Set(["特","夏","有","業","出"]); // ＋「振」で始まるもの（×は休みとしてカウントしない）
 const MAX_YASUMI_PER_DAY = 5;
 
 /* ---- 日直（ステップ2） ---- */
@@ -842,7 +840,7 @@ const NIGHT_CONDS_KEY = "kinmu_night_conds";
 const NIGHT_AUTO_KEY  = "kinmu_night_autorest";  // 明け翌日に自動配置した「振」の記録
 let PREV_NIGHT = loadJson("kinmu_prev_night", { name: "町田", date: "2026-09-30" });  // 前回シフト最終日の夜勤入り
 let PREV_LASTIN = loadJson("kinmu_prev_lastin", {});  // 前期の各人の最終夜勤入り日 {氏名: "YYYY-MM-DD"}（間隔1週間チェック用）
-const NIGHT_REST_MARKS = new Set(["振◆","有","夏","特","病","欠"]);  // ＋「振」で始まるもの＋休日
+const NIGHT_REST_MARKS = new Set(["振◆","有","夏","特"]);  // ＋「振」で始まるもの＋休日
 // 初期条件: 7-9月実績より（品川・増田・友松・前原=夜勤なし、北原=金曜のみ月1、皆川=土曜のみ月1）
 const DEFAULT_NIGHT_CONDS = {
   "品川": { ng: true }, "増田": { ng: true }, "友松": { ng: true }, "前原": { ng: true },
@@ -984,7 +982,7 @@ function isWorkingDay(n, iso) {
   const mk = (DATA[n] || {})[iso] || "";
   if (isRestDay(iso)) return ["○","入","明","残","日"].includes(mk);
   if (!mk) return true;
-  if (mk.includes("振") || ["有","夏","特","×","出","業","研","病","欠"].includes(mk)) return false;
+  if (mk.includes("振") || ["有","夏","特","×","出","業","研"].includes(mk)) return false;
   return true;
 }
 function inPeriodIso(iso) { return periodDatesCache().set.has(iso); }
@@ -1485,7 +1483,7 @@ function showPeriodSummary() { currentTab = "total"; render(); }
 function renderLegend() {
   const lg = document.getElementById("legend");
   lg.innerHTML = "<b>凡例:</b>";
-  const desc = {特:"特別休暇", 夏:"夏期休暇", 有:"有給", "振◆":"振替希望", "振":"振替休日", "×":"休日休み希望", 出:"出張", 業:"業務命令", 研:"研修", 入:"夜勤入り", 明:"夜勤明け", 残:"残り当番", 病:"病気休暇", 欠:"欠勤", "○":"日直"};
+  const desc = {特:"特別休暇", 夏:"夏期休暇", 有:"有給", "振◆":"振替希望", "振":"振替休日", "×":"休日休み希望", 出:"出張", 業:"業務命令", 研:"研修", 入:"夜勤入り", 明:"夜勤明け", 残:"残り当番", "○":"日直"};
   for (const mk of [...MARKS, "○"]) {
     const chip = document.createElement("span");
     chip.className = "mark-chip " + markClass(mk);
@@ -3175,7 +3173,6 @@ const SUMMARY_COLS = [
   ["有給", d => d === "有"], ["夏期", d => d === "夏"], ["特別", d => d === "特"],
   ["振休", d => d === "振" || /^\d{1,2}\/\d{1,2}振$/.test(d)], ["振◆", d => d.endsWith("振◆")],
   ["×", d => d === "×"], ["出張", d => d === "出"], ["業務", d => d === "業"], ["研修", d => d === "研"],
-  ["病休", d => d === "病"], ["欠勤", d => d === "欠"],
 ];
 function selectedArchives() {
   const ids = new Set([...document.querySelectorAll(".arch-chk:checked")].map(b => Number(b.dataset.id)));
@@ -3824,7 +3821,7 @@ function teamStartCols(base) {  // base = スタッフ先頭の列番号
 /* 7-9月最終確定PDFと同じマーク別の塗り色 */
 const EXPORT_MARK_BG = { "入": "D9E1F2", "明": "8EA9DB", "残": "D9D9D9", "出": "9999FF",
                          "夏": "FFFF99", "有": "FF9933", "業": "99CCFF",
-                         "特": "FAC090", "研": "93CDDD", "病": "F8D7E3", "欠": "E0E0E0" };
+                         "特": "FAC090", "研": "93CDDD" };
 const LEAVE_BG = "E8E8E8";   // 産休・育休等は薄いグレー
 function exportBgOf(name, iso) {
   if (onLeave(name, iso)) return LEAVE_BG;
@@ -4400,7 +4397,6 @@ function toggleProgress() {
    ============================================================ */
 const GUIDE_UPDATES = [
   { date: "2026-12-08", ver: "v8.22", items: [
-    "記号に「病」（病気休暇）と「欠」（欠勤）を追加しました。平日の休み人数に数え、集計・Excelにも出ます。統合アプリの「急な休み」で承認された休みも、この記号で入ります。",
     "統合アプリで「期間より前の勤務表（紙）の振休」との交換が承認されると、前回繰越の振休と「振休繰越管理」の表示（「期間より前の勤務表」に配置済み）が自動で直ります。",
   ] },
   { date: "2026-11-29", ver: "v8.21", items: [
@@ -4598,7 +4594,7 @@ function guideHtml(tab) {
 
   if (tab === "rules") return `
     <h4>休みの人数</h4>
-    <ul><li>平日の休みは<b>1日5人まで</b>（特・夏・有・業・出・振・振◆・病・欠 を数えます。×と長期休暇、統合アプリの時間休「有12-17」などは数えません）。超えた日は「申請数」が赤くなります。</li></ul>
+    <ul><li>平日の休みは<b>1日5人まで</b>（特・夏・有・業・出・振・振◆ を数えます。×と長期休暇、統合アプリの時間休「有12-17」などは数えません）。超えた日は「申請数」が赤くなります。</li></ul>
     <h4>日直（○）</h4>
     <ul>
       <li>土日・祝日に、<b>A→B→C→D→E班の順</b>で1本のサイクルで回します（「班」列に表示）。今の期間の開始班は <b>${"ABCDE"[CYCLE_START_IDX]}班</b>。</li>

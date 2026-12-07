@@ -589,7 +589,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li><b>自分の勤務の変更</b>：有・夏・特を取る／取り消す、出張・業務・研修などに変えます。振休はここでは変えられません（振休は「振休の交換」だけで動かします）。承認者の承認が必要です。</li>
           <li><b>急な休み</b>：病気・けが、子の看護などで急に休んだ（休む）日を届けます。あとからでも入れられます。
             <ul>
-              <li>「休んだ（休む）日」（続けて休むときは「まで」も）、「理由」、「休みの扱い」（有＝年次有給休暇／病＝病気休暇／特＝特別休暇／欠＝欠勤）を選びます。マスを押しても日を選べます。</li>
+              <li>「休んだ（休む）日」（続けて休むときは「まで」も）、「理由」、「休みの扱い」（有＝年次有給休暇／特＝特別休暇／夏＝夏期休暇）を選びます。マスを押しても日を選べます。</li>
               <li>平日は選んだ記号が勤務表に入り、土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。</li>
               <li>日直・夜勤・残り当番の日は、「<b>代わりに入った（入る）人</b>」を選びます（夜勤は翌日の明も一緒に移ります）。土日祝の当番の振休は、代わりに入った人のものになります。</li>
               <li>承認者の承認で勤務表に反映され、赤い枠で「急な休み」とわかるように表示されます（休みの人数の上限・連続勤務の条件は問いません）。</li>
@@ -648,7 +648,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li><b>確定版と実績の違い</b>：確定したときから変わったマスの一覧です。</li>
           <li><b>勤務変更</b>：種類ごと・申請した人ごとの件数、承認までの平均時間、条件から外れた申請と理由です。</li>
           <li><b>時間休</b>：人×月の時間数です。年度を選ぶと、上限までの残りも出ます。</li>
-          <li><b>急な休み</b>：急な休み（病欠など）の日数を、月別・人ごと（理由・休みの扱い別）と一覧で見られます。病・欠の日数は「全体」「個人別」にも出ます。</li>
+          <li><b>急な休み</b>：急な休み（病欠など）の日数を、月別・人ごと（理由・休みの扱い別）と一覧で見られます。日数は「全体」「個人別」の「急な休み(日)」にも出ます。</li>
           <li>「<b>Excelで書き出す</b>」で、選んだ範囲の集計をExcelファイルに保存できます。</li>
         </ul>
       </details>
@@ -1181,13 +1181,15 @@ const YOBI = ['日', '月', '火', '水', '木', '金', '土'];
 const TYPE_STYLE = {
   '有': ['#E2EFDA', '#276221'], '夏': ['#FCE4C0', '#BF5B00'], '特': ['#EEEEEE', '#555555'], '振◆': ['#EAD8F5', '#7B5EA7'],
   '×': ['#FADBD8', '#CC0000'], '業': ['#D6EAF8', '#1F4E79'], '研': ['#D6EAF8', '#1F4E79'], '出': ['#D6EAF8', '#1F4E79'],
-  '振休移動': ['#EAD8F5', '#7B5EA7'], '病': ['#F8D7E3', '#A61E4D'], '欠': ['#E0E0E0', '#333333'],
+  '振休移動': ['#EAD8F5', '#7B5EA7'],
 };
 const TYPE_DESC = { '有': '年次有給休暇', '夏': '夏期休暇', '特': '特別休暇', '振◆': '振替休日の希望', '×': '休日に休みたい（日直を入れない）',
-  '業': '業務', '研': '研修', '出': '出張', '病': '病気休暇', '欠': '欠勤' };
-const COUNT_MARKS = ['特', '夏', '有', '業', '出', '病', '欠'];
+  '業': '業務', '研': '研修', '出': '出張' };
+const COUNT_MARKS = ['特', '夏', '有', '業', '出'];
 // 急な休み（サーバーの ABSENCE_MARKS・ABSENCE_CAUSES と同じ）
-const ABS_MARKS = { '有': '有（年次有給休暇）', '病': '病（病気休暇）', '特': '特（特別休暇）', '欠': '欠（欠勤）' };
+const ABS_MARKS = { '有': '有（年次有給休暇）', '特': '特（特別休暇）', '夏': '夏（夏期休暇）' };
+// 急な休みのマスの表示（「有・急」。土日祝の当番を休んだ日は「急」だけ）
+function suddenText(mk) { return mk ? mk + '・急' : '急'; }
 const ABS_CAUSES = { sick: '本人の病気・けが', child: '子の看護', family: '家族の看護・介護', bereave: '忌引', other: 'その他' };
 function isCountMark(mk) { return !!mk && (COUNT_MARKS.indexOf(mk) >= 0 || String(mk).indexOf('振') >= 0); }
 function md(iso) { return Number(iso.slice(5, 7)) + '/' + Number(iso.slice(8, 10)); }
@@ -1203,7 +1205,7 @@ function hourlyClock(mk) { return String(mk).slice(1).split('-').map(t => t.inde
 function markText(mk) {
   if (!mk) return '';
   if (isHourlyC(mk)) return '時間休 ' + hourlyClock(mk);
-  const t = { '○': '日直', '入': '夜勤入り', '明': '夜勤明け', '残': '残り当番', '振': '振休（夜勤明け）', '病': '病（病気休暇）', '欠': '欠（欠勤）' }[mk];
+  const t = { '○': '日直', '入': '夜勤入り', '明': '夜勤明け', '残': '残り当番', '振': '振休（夜勤明け）' }[mk];
   if (t) return t;
   if (mk.indexOf('振') >= 0 && mk !== '振◆') return '振休（' + mk.replace('振', '') + '出勤分）';
   return mk;
@@ -1756,6 +1758,10 @@ async function loadScheduleView(label) {
 }
 function setScMode(m) { SC_MODE = m; renderSchedule(); }
 function leaveOf(c, name, d) { const l = (c.leaves || []).find(x => x.name === name && x.from <= d && d <= x.to); return l ? l.type : ''; }
+function chipSudden(mk) {
+  const s = TYPE_STYLE[mk] || ['#F8D7E3', '#A61E4D'];
+  return '<span class="chip" style="background:' + s[0] + ';color:#A61E4D;border-color:#A61E4D;">' + esc(suddenText(mk)) + '</span>';
+}
 function markChip(mk) {
   if (TYPE_STYLE[mk] || isHourlyC(mk)) return chip(mk);
   return '<span class="chip mark" title="' + esc(markText(mk)) + '">' + esc(markShort(mk)) + '</span>';
@@ -1790,7 +1796,7 @@ function renderSchedule() {
       const mk = mine[iso], lv = leaveOf(c, ME.name, iso);
       h += '<div class="day' + (info.rest ? ' rest' : '') + '" style="cursor:default;"><span class="dn">' + d + '</span>' +
         (info.holiday ? '<span class="hn">' + esc(info.holiday) + '</span>' : '') +
-        (lv ? '<span class="chip mark">' + esc(lv) + '</span>' : mk ? markChip(mk) : '') +
+        (lv ? '<span class="chip mark">' + esc(lv) + '</span>' : (SV.sudden || {})[ME.name + '|' + iso] ? chipSudden(mk) : mk ? markChip(mk) : '') +
         ((SV.sudden || {})[ME.name + '|' + iso] ? '<span class="hint" style="font-size:9px; color:#A61E4D; font-weight:bold;">急な休み</span>'
           : (SV.changed || {})[ME.name + '|' + iso] ? '<span class="hint" style="font-size:9px; color:var(--orange);">変更あり</span>' : '') +
         (c.jimu[iso] ? '<span class="hint" style="font-size:9px; line-height:1.2;">' + esc(c.jimu[iso]) + '</span>' : '') + '</div>';
@@ -1813,12 +1819,12 @@ function renderSchedule() {
         const lv = leaveOf(c, n, d.date), mk = (c.data[n] || {})[d.date] || '';
         if (lv) return '<td class="lv" title="' + esc(lv) + '">' + esc(lv.slice(0, 1)) + '</td>';
         const st = markStyle(mk), ch = (SV.changed || {})[n + '|' + d.date], sd = (SV.sudden || {})[n + '|' + d.date];
-        return '<td class="' + (d.rest ? 'rest' : '') + (ch ? ' chg' : '') + (sd ? ' sud' : '') + '" title="' + esc((markText(mk) || (sd ? '休み' : '')) + (sd ? '（急な休み・' + sd.cause + '）' : ch ? '（確定後に変更）' : '')) + '"' + (st ? ' style="color:' + st[1] + '; font-weight:bold;"' : '') + '>' +
-          (mk ? gridHtml(mk) : sd ? '<span class="su">急</span>' : '') + '</td>';
+        return '<td class="' + (d.rest ? 'rest' : '') + (ch ? ' chg' : '') + (sd ? ' sud' : '') + '" title="' + esc(sd ? suddenText(mk) + '（急な休み・' + sd.cause + '）' : markText(mk) + (ch ? '（確定後に変更）' : '')) + '"' + (st ? ' style="color:' + st[1] + '; font-weight:bold;"' : '') + '>' +
+          (sd ? (mk ? '<span class="hr">' + esc(mk) + '</span><span class="hr su">急</span>' : '<span class="su">急</span>') : gridHtml(mk)) + '</td>';
       }).join('') + '</tr>';
     });
   });
-  h += '</tbody></table></div><p class="hint">オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、土日祝は「急」と出ます。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
+  h += '</tbody></table></div><p class="hint">オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、「有・急」のように休みの記号と「急」が出ます（土日祝の当番を休んだ日は「急」だけ）。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
   h += furiAllHtml(SV);
   body.innerHTML = h;
 }
@@ -2007,7 +2013,7 @@ function renderChgForm() {
       '<div><label class="f">休みの扱い</label><select id="cg-amark">' + Object.keys(ABS_MARKS).map(k => '<option value="' + k + '">' + esc(ABS_MARKS[k]) + '</option>').join('') + '</select></div></div>' +
       '<div id="cg-covers"></div>' +
       '<div style="margin:6px 0;"><label class="f" for="cg-anote">メモ（任意・承認者とシステム管理者に見えます）</label><input type="text" id="cg-anote" maxlength="200" placeholder="例：発熱のため。"></div>' +
-      '<p class="hint">平日は選んだ記号（有・病・特・欠）が勤務表に入り、土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。勤務表では赤い枠で急な休みとわかるように表示され、実績の集計で理由ごとに数えます。' +
+      '<p class="hint">平日は選んだ記号（有・特・夏）が勤務表に入り、「有・急」のように表示されます。土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。勤務表では赤い枠で急な休みとわかるように表示され、実績の集計で理由ごとに数えます。' +
       '日直・夜勤・残り当番の日は、代わりに入った（入る）人を選んでください（夜勤は翌日の明も一緒に移ります）。' + (proxyOk ? '<br>承認者・システム管理者がほかの人の分を入れると、承認済みとしてすぐ勤務表に反映されます。' : '') + '</p>';
   } else if (CG_KIND === 'hourly') {
     const H = CG.hourly, onLv = d => (CG.sv.confirmed.leaves || []).some(l => l.name === me && l.from <= d.date && d.date <= l.to);
@@ -2524,7 +2530,7 @@ function stOverview() {
   let h = '<div class="tiles">' + tile(t.days + '日', '平日 ' + t.weekdays + '日／土日祝 ' + t.restDays + '日') + tile(t.nichoku, '日直（回）') + tile(t.yakin, '夜勤（回）') + tile(t.zan, '残り当番（回）') +
     tile(t.restAvg + '人', '平日の休み 1日平均（最大 ' + t.restMax + '人）') + tile(t.overDays + '日', '平日の休みが' + ST.cap + '人を超えた日') +
     tile(t.yu + '日', '有給（1日）') + tile(t.hourlyH + '時間', '時間休（' + t.hourlyN + '回）') + tile(t.changes + '件', '承認された勤務変更（条件外 ' + t.deviations + '件）') + tile(t.changedCells, '確定後に変更があったマス（延べ）') + tile((t.sudden || 0) + '日', '急な休み（延べ）') + '</div>';
-  h += '<h3 class="st">休みの延べ人数（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['yu', '有', ST_COLOR.yu], ['natsu', '夏', ST_COLOR.natsu], ['toku', '特', ST_COLOR.toku], ['furi', '振休', ST_COLOR.furi], ['byo', '病', '#A61E4D'], ['ketsu', '欠', '#555555']]);
+  h += '<h3 class="st">休みの延べ人数（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['yu', '有', ST_COLOR.yu], ['natsu', '夏', ST_COLOR.natsu], ['toku', '特', ST_COLOR.toku], ['furi', '振休', ST_COLOR.furi]]);
   h += '<h3 class="st">当番の回数（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['nichoku', '日直', ST_COLOR.nichoku], ['yakin', '夜勤', ST_COLOR.yakin], ['zan', '残当', ST_COLOR.zan]]);
   h += '<h3 class="st">平日の休み 1日平均（月別）</h3>' + stBars(ST.monthly, r => stMonth(r.month), [['restAvg', '平日の休み（人／日）', '#ED7D31']]);
   h += '<h3 class="st">月別の集計</h3><div class="scroll" style="max-height:none;"><table class="st"><tr><th class="l">月</th><th>日数</th><th>平日</th><th>土日祝</th>' +
@@ -2532,7 +2538,7 @@ function stOverview() {
     ST.monthly.concat([t]).map(m => '<tr class="' + (m === t ? 'tot' : '') + '"><td class="l">' + stMonth(m.month) + '</td><td>' + m.days + '</td><td>' + m.weekdays + '</td><td>' + m.restDays + '</td>' +
       ST.cols.filter(c => c[0] !== 'work').map(c => '<td>' + (m[c[0]] || '') + '</td>').join('') + '<td>' + m.restAvg + '</td><td class="' + (m.restMax > ST.cap ? 'bad' : '') + '">' + m.restMax + '</td>' +
       '<td class="' + (m.overDays ? 'bad' : '') + '">' + (m.overDays || '') + '</td><td>' + (m.changes || '') + '</td><td>' + (m.deviations || '') + '</td><td>' + (m.changedCells || '') + '</td></tr>').join('') + '</table></div>';
-  h += '<p class="hint">「休み」は有・夏・特・振休（×と長期休暇は含めません）。平日の休み人数には病・欠も数えます。時間休は休み人数に数えません。急な休みは、勤務の日を休んだ日数（土日祝の当番を休んだ日を含む）です。勤務変更は、変更する最初の日の月で数えます。</p>';
+  h += '<p class="hint">「休み」は有・夏・特・振休（×と長期休暇は含めません）。時間休は休み人数に数えません。急な休みは、勤務の日を休んだ日数（土日祝の当番を休んだ日を含む）です。勤務変更は、変更する最初の日の月で数えます。</p>';
   return h;
 }
 const ST_PCOLS = () => ST.cols.concat([['maxStreak', '最長連続勤務'], ['req', '勤務変更の申請(承認)'], ['recv', '交代などを受けた'], ['changedCells', '変更があったマス']]);
