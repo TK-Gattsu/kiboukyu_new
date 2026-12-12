@@ -584,7 +584,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
               <li>申し出た人は、承認者の承認の前なら「自分あての承認」の「<b>申し出を取り消す</b>」で取り消せます（募集中に戻ります）。募集をやめるときは「自分の申請」の「取り下げる」を押します。</li>
             </ul></li>
           <li>交代・受け渡しで土日祝の日直・夜勤が移ると、その<b>振休も受け取った人のもの</b>になります。渡した人がその分の振休をもう取っている（日が決まっている）ときは、「内容を確認」のあとに「<b>振休の扱い</b>」が出るので、「同じ日の振休も相手に渡す」か「振休は取りやめ、相手の振休は次回へ繰越」を選びます。</li>
-          <li><b>振休の交換</b>：自分の振休と相手の振休の日を入れ替えます。片方に「<b>繰越</b>」（次回へ繰越の、日が決まっていない振休）を選ぶと、繰越の人が相手の振休の日に振休を取り、日が決まっていた人の振休が次回へ繰越になります。相手 → 承認者の承認が必要です。
+          <li><b>振休の交換</b>：自分の振休と相手の振休の日を入れ替えます。<b>振◆</b>（希望した振休）も、日付つきの振休と同じように交換できます（移した先では「1/16振」のように、何日の出勤分かがわかる表示になります）。片方に「<b>繰越</b>」（次回へ繰越の、日が決まっていない振休）を選ぶと、繰越の人が相手の振休の日に振休を取り、日が決まっていた人の振休が次回へ繰越になります。相手 → 承認者の承認が必要です。
             <ul><li><b>期間より前の勤務表（紙）の振休との交換</b>（例：1/12より前の振休と、1/12以降の振休の交換）：紙の振休を持っている人の側で「<b>期間より前の振休（日付を入れる）</b>」を選び、その振休の日と、何日の出勤分かを入れます。承認されると、アプリの勤務表の振休の日は紙の振休の人の振休（前回からの繰越として扱います）になり、もう一方の人は紙の振休の日に休みます。紙の勤務表はシステム管理者が直します。</li></ul></li>
           <li><b>自分の勤務の変更</b>：有・夏・特を取る／取り消す、出張・業務・研修などに変えます。振休はここでは変えられません（振休は「振休の交換」だけで動かします）。承認者の承認が必要です。</li>
           <li><b>急な休み</b>：病気・けが、子の看護などで急に休んだ（休む）日を届けます。あとからでも入れられます。
@@ -1208,6 +1208,7 @@ function markText(mk) {
   if (isHourlyC(mk)) return '時間休 ' + hourlyClock(mk);
   const t = { '○': '日直', '入': '夜勤入り', '明': '夜勤明け', '残': '残り当番', '振': '振休（夜勤明け）' }[mk];
   if (t) return t;
+  if (mk.slice(-2) === '振◆' && mk !== '振◆') return '振◆（' + mk.slice(0, -2) + '出勤分）';
   if (mk.indexOf('振') >= 0 && mk !== '振◆') return '振休（' + mk.replace('振', '') + '出勤分）';
   return mk;
 }
@@ -1216,7 +1217,8 @@ function markShort(mk) {
   if (!mk) return '';
   const t = { '○': '日直', '入': '夜勤入', '明': '明け', '残': '残当' }[mk];
   if (t) return t;
-  if (mk.indexOf('振') >= 0 && mk !== '振◆') return '振休';
+  if (mk.slice(-2) === '振◆') return '振◆';
+  if (mk.indexOf('振') >= 0) return '振休';
   return mk;
 }
 function monthKeys(dates) {
@@ -1925,6 +1927,15 @@ const SELF_LABELS = { '': '勤務（休みなどを取り消す）', '有': '有
   '業': '業（業務）', '出': '出（出張）', '研': '研（研修）', '×': '×（土日祝の休み）' };
 const SWAP_DUTIES_C = ['○', '入', '残'];
 function isFuriLabelC(mk) { return !!mk && mk.slice(-1) === '振' && mk.indexOf('/') > 0; }
+// 振休の交換で選べる振休（日付つきの振休と振◆）
+function isFuriSwapC(mk) { return isFuriLabelC(mk) || (!!mk && mk.slice(-2) === '振◆'); }
+// 選ぶ欄の振休の表記（振◆は充てている出勤日も）
+function furiOptText(n, d) {
+  const mk = cellOf(n, d);
+  if (mk.slice(-2) !== '振◆') return markText(mk);
+  const r = ((CG.sv.furi || {}).rights || []).find(x => x.name === n && x.kibou === d);
+  return '振◆' + (r ? '・' + md(r.duty) + '出勤分' : '');
+}
 // 振休の権利（sv.furi.rights: {name, duty, src, at, kibou}）。at も kibou もないものが「次回へ繰越」
 function carryOf(sv, n) { return ((sv && sv.furi) || { rights: [] }).rights.filter(r => r.name === n && !r.at && !r.kibou); }
 function carryText(r) { return md(r.duty) + '出勤分（' + r.src + '）'; }
@@ -1992,19 +2003,19 @@ function renderChgForm() {
         '<p class="hint">相手を決めずに全員に募集します（その日が空いている人にお知らせが届きます）。だれかが「引き受ける」と申し出ると、そのまま承認者の承認へ進みます。「交代」の申し出のときは、代わりにもらう勤務をあなたが確かめて「受ける」か「断る」を選びます（断ると募集中に戻ります）。夜勤（入）は翌日の「明」も一緒です。</p>'
       : '<p class="notice">これから先の日に、あなたの日直・夜勤・残り当番はありません。</p>';
   } else if (CG_KIND === 'furi') {
-    const mine = CG.sv.dates.filter(d => isFuriLabelC(cellOf(me, d.date))), myCarry = carryOf(CG.sv, me);
+    const mine = CG.sv.dates.filter(d => isFuriSwapC(cellOf(me, d.date))), myCarry = carryOf(CG.sv, me);
     h = mine.length || myCarry.length
-      ? '<div class="form-row"><div><label class="f">自分の振休</label><select id="cg-my"><option value="">選んでください</option>' + mine.map(d => '<option value="' + d.date + '">' + esc(mdw(d.date)) + '（' + esc(markText(cellOf(me, d.date))) + '）</option>').join('') + carryOptions(CG.sv, me) + outOption() + '</select></div>' +
+      ? '<div class="form-row"><div><label class="f">自分の振休</label><select id="cg-my"><option value="">選んでください</option>' + mine.map(d => '<option value="' + d.date + '">' + esc(mdw(d.date)) + '（' + esc(furiOptText(me, d.date)) + '）</option>').join('') + carryOptions(CG.sv, me) + outOption() + '</select></div>' +
         '<div><label class="f">相手</label><select id="cg-partner"><option value="">選んでください</option>' + staffOptions(me) + '</select></div>' +
         '<div><label class="f">相手の振休</label><select id="cg-pd"><option value="">先に相手を選んでください</option></select></div></div>' +
         '<div class="mg-box" id="cg-out-box" style="display:none;"><b id="cg-out-who">期間より前の勤務表（紙）の振休</b>' +
         '<div class="form-row"><div><label class="f">振休の日</label><input type="date" id="cg-out-date" max="' + addDaysC(CG.sv.dates[0].date, -1) + '"></div>' +
         '<div><label class="f">何日の出勤分か（出勤日）</label><input type="date" id="cg-out-duty" max="' + addDaysC(CG.sv.dates[0].date, -1) + '"></div></div>' +
         '<p class="hint" style="margin:2px 0;">' + esc(md(CG.sv.dates[0].date)) + 'より前の、紙の勤務表にある振休です。承認されると、この勤務表の振休の日はもう一方の人の振休（前回からの繰越として扱います）になり、紙の勤務表はシステム管理者が直します。</p></div>' +
-        '<p class="hint">あなたの振休は相手の振休の日へ、相手の振休はあなたの振休の日へ移ります。それぞれ、移る先の日に勤務が入っていないことが必要です。<br>' +
+        '<p class="hint">あなたの振休は相手の振休の日へ、相手の振休はあなたの振休の日へ移ります。それぞれ、移る先の日に勤務が入っていないことが必要です。振◆も交換でき、移した先では「1/16振」のように何日の出勤分かがわかる表示になります。<br>' +
         '片方に「<b>繰越</b>」（次回へ繰越の、日が決まっていない振休）を選ぶと、繰越の人が相手の振休の日に振休を取り、日が決まっていた人の振休は次回へ繰越になります。</p>' +
         (myCarry.length ? '<p class="hint">あなたの次回へ繰越の振休：' + myCarry.map(r => esc(carryText(r))).join('、') + '</p>' : '')
-      : '<p class="notice">この期間に、あなたの振休（日付つき・次回へ繰越）はありません。</p>';
+      : '<p class="notice">この期間に、あなたの振休（日付つき・振◆・次回へ繰越）はありません。</p>';
   } else if (CG_KIND === 'absence') {
     const proxyOk = isApprover() || isAdmin();
     h = (proxyOk ? '<div class="form-row"><div><label class="f">だれの休み</label><select id="cg-for">' +
@@ -2054,11 +2065,11 @@ function renderChgForm() {
   } else if (ps) ps.onchange = () => {
     // 相手の振休（振休の交換）または相手の日直・夜勤・残り当番（交代）を並べる
     const pd = document.getElementById('cg-pd'), pn = ps.value;
-    const pick = CG_KIND === 'furi' ? (d => isFuriLabelC(cellOf(pn, d.date))) : (d => SWAP_DUTIES_C.indexOf(cellOf(pn, d.date)) >= 0);
+    const pick = CG_KIND === 'furi' ? (d => isFuriSwapC(cellOf(pn, d.date))) : (d => SWAP_DUTIES_C.indexOf(cellOf(pn, d.date)) >= 0);
     const list = pn ? CG.sv.dates.filter(pick) : [];
     const carry = CG_KIND === 'furi' && pn ? carryOptions(CG.sv, pn) + outOption() : '';
     const none = CG_KIND === 'furi' ? 'この人には振休がありません' : 'この人には日直・夜勤・残り当番がありません';
-    pd.innerHTML = list.length || carry ? '<option value="">選んでください</option>' + list.map(d => '<option value="' + d.date + '">' + esc(mdw(d.date)) + '　' + esc(markText(cellOf(pn, d.date))) + '</option>').join('') + carry
+    pd.innerHTML = list.length || carry ? '<option value="">選んでください</option>' + list.map(d => '<option value="' + d.date + '">' + esc(mdw(d.date)) + '　' + esc(CG_KIND === 'furi' ? furiOptText(pn, d.date) : markText(cellOf(pn, d.date))) + '</option>').join('') + carry
       : '<option value="">' + (pn ? none : '先に相手を選んでください') + '</option>';
   };
   renderChgGrid();
@@ -2330,8 +2341,8 @@ function chgGridClick(n, d) {
     s.value = val; return true;
   };
   const say = t => { const h = document.getElementById('cgg-hint'); if (h) h.textContent = t; };
-  const okMark = mk => CG_KIND === 'furi' ? isFuriLabelC(mk) : SWAP_DUTIES_C.indexOf(mk) >= 0;
-  const what = CG_KIND === 'furi' ? '日付つきの振休' : '日直・夜勤・残り当番';
+  const okMark = mk => CG_KIND === 'furi' ? isFuriSwapC(mk) : SWAP_DUTIES_C.indexOf(mk) >= 0;
+  const what = CG_KIND === 'furi' ? '振休（日付つき・振◆）' : '日直・夜勤・残り当番';
   clearChgPreview();
   if (CG_KIND === 'absence') {
     const fs = document.getElementById('cg-for');

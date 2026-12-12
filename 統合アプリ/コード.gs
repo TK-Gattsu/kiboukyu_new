@@ -1658,12 +1658,23 @@ function buildChange_(conf, act, me, p) {
     if (myO && pO) throw new Error('期間より前の振休どうしの交換は、紙の勤務表で行ってください。');
     if ((myO || pO) && (myC || pC)) throw new Error('期間より前の振休は、日付のある振休と交換してください（次回へ繰越の振休とは交換できません）。');
     if (myV.indexOf('out:') === 0 && !myO || pV.indexOf('out:') === 0 && !pO) throw new Error('期間より前の振休の日と、何日の出勤分かを入れてください。');
+    // 移す振休の表記: 「M/D振」はそのまま、振◆（希望の振休）は充てている出勤日の「M/D振」にして移す（振◆も振休と同じに交換できる）
+    let fs0 = null;
+    const furiLb = (n, d) => {
+      const mk = cell(n, d);
+      if (isFuriLabel_(mk)) return mk;
+      if (!/振◆$/.test(mk)) return '';
+      fs0 = fs0 || furiState_(conf, act);
+      const r = fs0.rights.find(x => x.name === n && x.kibou === d);
+      if (!r) throw new Error(md_(d) + 'の' + (n === name ? 'あなた' : n + 'さん') + 'の振◆に充てる出勤が見つからないため、交換できません。システム管理者に確認してください。');
+      return furiLabelOf_(r.duty);
+    };
     if (myO || pO) {
       // 期間より前（紙の勤務表）の振休との交換: 紙の振休の人がアプリの振休の日に休み、アプリの振休の人が紙の振休の日に休む。
       // アプリでは、紙の振休の出勤日を前回繰越に足し、アプリの振休の権利は「期間の外で取った」ことにする（前回繰越なら前回繰越から外す）
       const o = myO || pO, outN = myO ? name : partner, appN = myO ? partner : name, X = myO ? pV : myV;
-      const start = dates[0], lb = cell(appN, X), who = n => n === name ? 'あなた' : n + 'さん';
-      if (!dateSet.has(X) || !isFuriLabel_(lb)) throw new Error((appN === name ? '自分' : '相手') + 'の振休の日を選んでください。');
+      const start = dates[0], lb = dateSet.has(X) ? furiLb(appN, X) : '', who = n => n === name ? 'あなた' : n + 'さん';
+      if (!dateSet.has(X) || !lb) throw new Error((appN === name ? '自分' : '相手') + 'の振休の日を選んでください。');
       if (!(o.date < start)) throw new Error('期間より前の振休の日は、' + md_(start) + 'より前の日を入れてください。');
       if (!(o.duty < start)) throw new Error('期間より前の振休の出勤日は、' + md_(start) + 'より前の日を入れてください。');
       if (daysBetween_(o.duty, o.date) > 366 || daysBetween_(o.date, start) > 366) throw new Error('期間より前の振休の日付を確かめてください。');
@@ -1675,7 +1686,7 @@ function buildChange_(conf, act, me, p) {
       const da = furiDuty_(lb, conf);
       furiAdj = { carryAdd: [{ name: outN, duty: o.duty }], carryDel: [], outAdd: [], outDel: [] };
       if (da < start) furiAdj.carryDel.push({ name: appN, duty: da }); else furiAdj.outAdd.push({ name: appN, duty: da, date: o.date });
-      cells.push({ name: appN, date: X, before: lb, after: '' }, { name: outN, date: X, before: '', after: furiLabelOf_(o.duty) });
+      cells.push({ name: appN, date: X, before: cell(appN, X), after: '' }, { name: outN, date: X, before: '', after: furiLabelOf_(o.duty) });
       summary = outN + 'の振休 ' + md_(o.date) + '（期間より前・' + md_(o.duty) + '出勤分）→' + md_(X) + '、' + appN + 'の振休 ' + md_(X) + '（' + md_(da) + '出勤分）→' + md_(o.date) + '（期間より前）';
       notes.push(md_(o.date) + 'は期間より前の勤務表（紙）の日です。承認されたら、紙の勤務表はシステム管理者が直します');
     } else if (myC || pC) {
@@ -1685,23 +1696,23 @@ function buildChange_(conf, act, me, p) {
       if (myC && !isCarry(name, myC)) throw new Error('自分の、次回へ繰越の振休を選んでください。');
       if (pC && !isCarry(partner, pC)) throw new Error('相手の、次回へ繰越の振休を選んでください。');
       const holder = myC ? partner : name, carrier = myC ? name : partner, X = myC ? pV : myV, duty = myC || pC;
-      const lb = cell(holder, X);
-      if (!dateSet.has(X) || !isFuriLabel_(lb)) throw new Error((myC ? '相手' : '自分') + 'の振休の日を選んでください。');
+      const lb = dateSet.has(X) ? furiLb(holder, X) : '';
+      if (!dateSet.has(X) || !lb) throw new Error((myC ? '相手' : '自分') + 'の振休の日を選んでください。');
       if (cell(carrier, X)) throw new Error(md_(X) + 'は' + (carrier === name ? 'あなた' : carrier + 'さん') + 'に「' + cell(carrier, X) + '」が入っているため、その日に振休を取れません。');
       if (onLeave(carrier, X)) throw new Error(md_(X) + 'は' + (carrier === name ? 'あなた' : carrier + 'さん') + 'の長期休暇の期間です。');
       const hd = furiDuty_(lb, conf);
-      cells.push({ name: holder, date: X, before: lb, after: '' }, { name: carrier, date: X, before: '', after: furiLabelOf_(duty) });
+      cells.push({ name: holder, date: X, before: cell(holder, X), after: '' }, { name: carrier, date: X, before: '', after: furiLabelOf_(duty) });
       summary = carrier + 'が' + md_(X) + 'に振休（繰越の' + md_(duty) + '出勤分）、' + holder + 'の' + md_(X) + '振休（' + md_(hd) + '出勤分）は次回へ繰越';
     } else {
       const myDate = myV, pDate = pV;
-      if (!isFuriLabel_(cell(name, myDate))) throw new Error('自分の振休の日を選んでください。');
-      if (!isFuriLabel_(cell(partner, pDate))) throw new Error('相手の振休の日を選んでください。');
+      if (!dateSet.has(myDate) || !furiLb(name, myDate)) throw new Error('自分の振休の日を選んでください。');
+      if (!dateSet.has(pDate) || !furiLb(partner, pDate)) throw new Error('相手の振休の日を選んでください。');
       if (myDate === pDate) throw new Error('同じ日の振休どうしは入れ替える必要がありません。');
       if (cell(name, pDate)) throw new Error(md_(pDate) + 'はあなたに「' + cell(name, pDate) + '」が入っているため、振休を移せません。');
       if (cell(partner, myDate)) throw new Error(md_(myDate) + 'は' + partner + 'さんに「' + cell(partner, myDate) + '」が入っているため、振休を移せません。');
-      const myLb = cell(name, myDate), pLb = cell(partner, pDate);
-      cells.push({ name: name, date: myDate, before: myLb, after: '' }, { name: name, date: pDate, before: '', after: myLb },
-                 { name: partner, date: pDate, before: pLb, after: '' }, { name: partner, date: myDate, before: '', after: pLb });
+      const myLb = furiLb(name, myDate), pLb = furiLb(partner, pDate);
+      cells.push({ name: name, date: myDate, before: cell(name, myDate), after: '' }, { name: name, date: pDate, before: '', after: myLb },
+                 { name: partner, date: pDate, before: cell(partner, pDate), after: '' }, { name: partner, date: myDate, before: '', after: pLb });
       summary = name + 'の振休 ' + md_(myDate) + '→' + md_(pDate) + '、' + partner + 'の振休 ' + md_(pDate) + '→' + md_(myDate);
     }
   } else if (kind === 'absence') {
