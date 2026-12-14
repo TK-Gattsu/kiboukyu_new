@@ -142,6 +142,12 @@ table.list tr.inactive td { color: #AAA; }
 .ntc li.unread { font-weight: bold; }
 .ntc li.unread::before { content: '●'; color: var(--red); font-size: 10px; }
 .ntc li.read { color: #666; }
+.todo-h { font-size: 13px; font-weight: bold; margin: 10px 0 0; }
+.todo li { cursor: pointer; align-items: baseline; }
+.todo .days { display: inline-block; min-width: 64px; text-align: center; font-size: 11px; font-weight: bold; border-radius: 10px; padding: 1px 6px; background: #E8EEF6; color: #2F5D8A; white-space: nowrap; }
+.todo .days.d3 { background: #FCE4C0; color: #9A4A00; }
+.todo .days.d7 { background: var(--red); color: white; }
+.todo .st { color: var(--muted); font-size: 12px; white-space: nowrap; }
 /* 実績の集計・分析 */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 12px; }
 .tile { border: 1px solid #E3E3E3; border-radius: 8px; padding: 8px 10px; background: #FAFBFC; }
@@ -252,6 +258,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 
   <!-- メニュー -->
   <section id="v-home" style="display:none;">
+    <div id="home-todo"></div>
     <div id="home-notices"></div>
     <div class="menu" id="menu"></div>
   </section>
@@ -544,7 +551,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 
       <details open><summary>メニューとお知らせ</summary>
         <ul>
-          <li>ログインするとメニューが出ます。上に「<b>お知らせ</b>」が出ているときは、交代を頼まれた・申請が承認された・却下された、などの知らせです。押すとその画面が開きます。</li>
+          <li>ログインすると、メニューの一番上に「<b>あなたの対応待ち</b>」（あなたが承認する・決める申請）と「<b>あなたの申請中</b>」（まだ終わっていない自分の申請）が、何日たったかと一緒に出ます（3日以上はオレンジ、7日以上は赤）。押すとその画面が開きます。</li>
+          <li>メニューの上に「<b>お知らせ</b>」が出ているときは、交代を頼まれた・申請が承認された・却下された、などの知らせです。押すとその画面が開きます。</li>
           <li>メニューに「承認待ち ○件」「⚠ 人数超過」などの赤い印が出たら、その画面を確認してください。</li>
         </ul>
       </details>
@@ -630,7 +638,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <h2>承認者向け</h2>
       <details open><summary>勤務変更を承認する</summary>
         <ol>
-          <li>承認待ちの申請があると、お知らせが届き、メニューの「<b>管理者の承認</b>」に件数が出ます。</li>
+          <li>承認待ちの申請があると、お知らせが届き、メニューの「<b>管理者の承認</b>」に件数が出ます。メニューの一番上の「<b>あなたの対応待ち</b>」にも、承認者の番になってから何日たったかと一緒に出ます（古いものから順に並びます）。</li>
           <li>「承認待ち」の一覧で、内容・変わるマス（「勤務表で確認 ▼」）・条件から外れる点と理由を確かめます。</li>
           <li>「<b>承認する</b>」を押すと、すぐに勤務表の実績に反映されます。「<b>却下する</b>」では理由を書けます（申請者に表示されます）。</li>
           <li>自分が申請者または相手（急な休みで代わりに入った人を含む）になっている申請は承認できません。ほかの承認者かシステム管理者が承認します。</li>
@@ -1004,6 +1012,7 @@ function renderMenu() {
     const it = items[Number(el.dataset.i)];
     el.onclick = () => { if (it.go) show(it.go); };
   });
+  loadTodo();
   loadNotices();
   // 承認待ちの件数をメニューに出す
   call('chgCounts').then(n => {
@@ -1020,6 +1029,32 @@ function renderMenu() {
     if (!el || (!a.overDays && !a.adjusting)) return;
     el.insertAdjacentHTML('beforeend', a.overDays ? '<span class="badge">⚠ 人数超過 ' + a.overDays + '日</span>' : '<span class="badge" style="background:var(--orange);">調整期間中</span>');
   }).catch(() => {});
+}
+
+/* ============================================================
+   あなたの対応待ち・あなたの申請中（メニューの一番上。何日たったかも出す）
+   ============================================================ */
+const TODO_AS = { partner: '相手として承認', requester: '申し出を受けるか決める', approver: '承認者として承認' };
+const TODO_LINK = { partner: 'chgme', requester: 'chg', approver: 'chgadm', mine: 'chg' };
+function todoDays(x, word) {
+  const cls = x.days >= 7 ? ' d7' : x.days >= 3 ? ' d3' : '';
+  return '<span class="days' + cls + '">' + (x.days ? word + ' ' + x.days + '日' : '今日') + '</span>';
+}
+async function loadTodo() {
+  const el = document.getElementById('home-todo');
+  try {
+    const t = await call('homeTodo');
+    if (!t.todo.length && !t.mine.length) { el.innerHTML = ''; return; }
+    const li = (x, word, what) => '<li data-link="' + TODO_LINK[x.as] + '">' + todoDays(x, word) +
+      '<span><b>' + esc(x.kindText) + '</b>：' + esc(x.summary) + (x.as !== 'mine' && x.requester ? '（' + esc(x.requester) + 'さん）' : '') + '</span><span class="st">' + esc(what) + '</span></li>';
+    el.innerHTML = '<div class="card" style="border-color:' + (t.todo.length ? 'var(--orange)' : 'var(--border)') + ';">' +
+      (t.todo.length ? '<h2 style="margin:0;">あなたの対応待ち（' + t.todo.length + '件）</h2>' +
+        '<ul class="ntc todo">' + t.todo.map(x => li(x, '待ち', TODO_AS[x.as])).join('') + '</ul>' : '') +
+      (t.mine.length ? '<p class="todo-h">あなたの申請中（' + t.mine.length + '件）</p>' +
+        '<ul class="ntc todo">' + t.mine.map(x => li(x, '申請から', x.statusText)).join('') + '</ul>' : '') +
+      '<p class="hint" style="margin:4px 0 0;">日数は、あなたの番になってから（申請中は申請してから）の日数です。押すとその画面を開きます。</p></div>';
+    el.querySelectorAll('.todo li').forEach(x => { x.onclick = () => show(x.dataset.link); });
+  } catch (e) { el.innerHTML = ''; }
 }
 
 /* ============================================================

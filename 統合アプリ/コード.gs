@@ -644,6 +644,26 @@ const ACTIONS = {
     };
   } },
 
+  // メニューの一番上に出す「あなたの対応待ち」と「あなたの申請中」（それぞれ何日たったか）
+  homeTodo: { run: me => {
+    const all = rows_('changes'), today = todayJst_();
+    const approver = hasRole_(me, 'approver') || hasRole_(me, 'sysadmin');
+    const latest = r => [r.createdAt, r.offeredAt, r.partnerAt, r.requesterAt].filter(Boolean).sort().pop() || r.createdAt;
+    const item = (r, since, as) => ({ id: r.id, kind: r.kind, kindText: CHANGE_KINDS[r.kind] || r.kind, summary: r.summary, requester: r.requester, partner: r.partner,
+      status: r.status, statusText: CHANGE_STATUS[r.status] || r.status, since: since, days: daysSinceJst_(since, today), as: as });
+    const wantLive = r => r.status !== 'recruiting' || (JSON.parse(r.want || '{}').date || '') >= today;   // 日が過ぎた募集は出さない
+    const todo = [];
+    all.forEach(r => {
+      if (r.status === 'wait_partner' && r.partner === me.name) todo.push(item(r, r.createdAt, 'partner'));
+      else if (r.status === 'wait_requester' && r.requester === me.name) todo.push(item(r, r.offeredAt || r.createdAt, 'requester'));
+      else if (approver && r.status === 'wait_approver' && r.requester !== me.name && r.partner !== me.name) todo.push(item(r, latest(r), 'approver'));
+    });
+    const mine = all.filter(r => r.requester === me.name && PENDING_STATUS.indexOf(r.status) >= 0 && r.status !== 'wait_requester' && wantLive(r))
+      .map(r => item(r, r.createdAt, 'mine'));
+    const old = (a, b) => b.days - a.days || String(a.since).localeCompare(String(b.since));
+    return { todo: todo.sort(old), mine: mine.sort(old) };
+  } },
+
   chgDecide: { run: (me, p) => withLock_(() => {
     const r = rows_('changes').find(x => x.id === String(p.id || ''));
     if (!r) throw new Error('申請が見つかりません。');
@@ -2152,6 +2172,12 @@ function rounds_(wf) {
 }
 // 今日の日付（日本時間）
 function todayJst_() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+// 日時（ISO）から今日まで何日たったか（日本時間の日付で数える。同じ日なら0）
+function daysSinceJst_(iso, today) {
+  const t = Date.parse(iso || '');
+  if (isNaN(t)) return 0;
+  return Math.max(0, daysBetween_(new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10), today || todayJst_()));
+}
 // 受付期間・調整期間の日付から、今の状態を決める（日付が入っていなければ null）
 function statusByDate_(s) {
   if (!s.openFrom && !s.openTo) return null;
