@@ -573,7 +573,6 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <details><summary>勤務表を見る</summary>
         <ul>
           <li>メニューの「<b>勤務表を見る</b>」で、確定して配布された勤務表を見られます。「自分の勤務」はカレンダー、「全員」は一覧表です。</li>
-          <li>「全員」を表示しているとき、右上の「<b>Excelでダウンロード（全員）</b>」で、画面と同じ書式（色・枠・振休の出勤日など）のExcelを保存できます。期間の全部の月が、月ごとに1シートずつ入ります。事務連絡・祝日・長期休暇の内容はマスのメモに入ります。</li>
           <li>確定後の勤務変更で変わったマスには、オレンジの枠（自分の勤務では「変更あり」）が付きます。</li>
           <li>次の期間の勤務表が配られると、上に「今の勤務表」「次の勤務表」の切り替えが出ます。「仮」と書かれているのは、希望休の受付中の仮の勤務表です（日直・夜勤・振休は決まっていて、交代などの勤務変更もできます）。</li>
           <li>時間休は「有12-17」（12時から17時まで休み）のように表示されます。</li>
@@ -650,6 +649,13 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>申請したあとに勤務表が変わっていると承認できません。その場合は却下して、申請し直してもらってください。</li>
           <li>「すべて」に切り替えると、承認済み・却下・取り下げを含む全部の申請を見られます。</li>
         </ol>
+      </details>
+      <details><summary>勤務表（全員）をExcelでダウンロードする</summary>
+        <ul>
+          <li>「<b>勤務表を見る</b>」で「全員」を押すと、右上に「<b>Excelでダウンロード（全員）</b>」が出ます（承認者・システム管理者だけ）。画面と同じ書式（色・枠・振休の出勤日など）で保存できます。</li>
+          <li>期間の全部の月が、月ごとに1シートずつ入ります。A4横で印刷できる設定です。</li>
+          <li>事務連絡・祝日・長期休暇の内容は、マスのメモに入ります。急な休みの理由は入りません。</li>
+        </ul>
       </details>
       <details><summary>実績の集計・分析</summary>
         <ul>
@@ -1810,7 +1816,7 @@ function renderSchedule() {
   const head = document.getElementById('sc-head'), body = document.getElementById('sc-body');
   document.getElementById('sc-mode-me').className = SC_MODE === 'me' ? 'on' : '';
   document.getElementById('sc-mode-all').className = SC_MODE === 'all' ? 'on' : '';
-  document.getElementById('sc-xlsx').style.display = SV.confirmed && SC_MODE === 'all' ? '' : 'none';
+  document.getElementById('sc-xlsx').style.display = SV.confirmed && SC_MODE === 'all' && isApprover() ? '' : 'none';   // 承認者・システム管理者だけ
   if (!SV.confirmed) {
     head.innerHTML = '<p class="notice">まだ確定・配布された勤務表はありません。</p>';
     body.innerHTML = ''; document.getElementById('sc-tabs').innerHTML = '';
@@ -1866,7 +1872,7 @@ function renderSchedule() {
       }).join('') + '</tr>';
     });
   });
-  h += '</tbody></table></div><p class="hint">右上の「Excelでダウンロード（全員）」で、この表を同じ書式のExcel（月ごとに1シート、A4横で印刷できる設定）で保存できます。オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、「有・急」のように休みの記号と「急」が出ます（土日祝の当番を休んだ日は「急」だけ）。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
+  h += '</tbody></table></div><p class="hint">' + (isApprover() ? '右上の「Excelでダウンロード（全員）」で、この表を同じ書式のExcel（月ごとに1シート、A4横で印刷できる設定）で保存できます。' : '') + 'オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、「有・急」のように休みの記号と「急」が出ます（土日祝の当番を休んだ日は「急」だけ）。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
   h += furiAllHtml(SV);
   body.innerHTML = h;
 }
@@ -2789,6 +2795,7 @@ function loadExcelJs() {
   });
 }
 async function exportScheduleXlsx() {
+  if (!isApprover()) { alert('勤務表のダウンロードは、承認者とシステム管理者だけができます。'); return; }
   if (!SV || !SV.confirmed) { alert('勤務表がありません。'); return; }
   try { await loadExcelJs(); } catch (e) { alert(e.message); return; }
   const c = SV.confirmed, wb = new ExcelJS.Workbook();
