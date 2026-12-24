@@ -567,7 +567,7 @@ const ACTIONS = {
     }
     const fs = furiState_(doc, act.data);
     delete doc._prev; delete doc._out; delete doc._key;
-    return { confirmed: Object.assign({}, doc, { data: act.data }), changed: act.changed, sudden: act.sudden, dates: dates, schedules: schedulesInfo_(list),
+    return { confirmed: Object.assign({}, doc, { data: act.data }), changed: act.changed, sudden: suddenFor_(act.sudden, me), dates: dates, schedules: schedulesInfo_(list),
       furi: { rights: fs.rights, orphans: fs.orphans, kibouUnmatched: fs.kibouUnmatched } };
   } },
 
@@ -649,7 +649,7 @@ const ACTIONS = {
     const all = rows_('changes'), today = todayJst_();
     const approver = hasRole_(me, 'approver') || hasRole_(me, 'sysadmin');
     const latest = r => [r.createdAt, r.offeredAt, r.partnerAt, r.requesterAt].filter(Boolean).sort().pop() || r.createdAt;
-    const item = (r, since, as) => ({ id: r.id, kind: r.kind, kindText: CHANGE_KINDS[r.kind] || r.kind, summary: r.summary, requester: r.requester, partner: r.partner,
+    const item = (r, since, as) => ({ id: r.id, kind: r.kind, kindText: CHANGE_KINDS[r.kind] || r.kind, summary: hideCause_(r.summary, me), requester: r.requester, partner: r.partner,
       status: r.status, statusText: CHANGE_STATUS[r.status] || r.status, since: since, days: daysSinceJst_(since, today), as: as });
     const wantLive = r => r.status !== 'recruiting' || (JSON.parse(r.want || '{}').date || '') >= today;   // 日が過ぎた募集は出さない
     const todo = [];
@@ -813,7 +813,7 @@ const ACTIONS = {
     });
     return { scope: st.scope, scopes: st.scopes, cols: st.cols, from: st.from, to: st.to, days: st.days, hourlyCap: st.hourlyCap,
       months: st.monthly.map(m => m.month), me: mine,
-      diff: st.diff.filter(x => x.name === me.name), hourly: st.hourly[me.name] || {}, kinds: kinds,
+      diff: st.diff.filter(x => x.name === me.name).map(x => Object.assign({}, x, { summary: hideCause_(x.summary, me) })), hourly: st.hourly[me.name] || {}, kinds: kinds,
       absence: st.absence.list.filter(x => x.name === me.name) };
   } },
 
@@ -821,7 +821,7 @@ const ACTIONS = {
   noticeList: { run: me => {
     const mine = rows_('notices').filter(n => n.to === me.name).reverse();
     return { unread: mine.filter(n => n.read !== '1').length,
-      items: mine.slice(0, 30).map(n => ({ id: n.id, at: n.at, text: n.text, link: n.link, read: n.read === '1' })) };
+      items: mine.slice(0, 30).map(n => ({ id: n.id, at: n.at, text: hideCause_(n.text, me), link: n.link, read: n.read === '1' })) };
   } },
   noticeRead: { run: (me, p) => withLock_(() => {
     const ids = Array.isArray(p.ids) ? p.ids.map(String) : null;   // 指定がなければ全部
@@ -1515,6 +1515,19 @@ function suddenOf_(by) {
   });
   return out;
 }
+// ---- 急な休みの理由は、承認者・システム管理者と休んだ本人にだけ見せる ----
+function canSeeCause_(me, name) { return hasRole_(me, 'sysadmin') || hasRole_(me, 'approver') || name === me.name; }
+// 勤務表に重ねる急な休み（見られない人には理由を空にして返す）
+function suddenFor_(sudden, me) {
+  const out = {};
+  Object.keys(sudden).forEach(k => { out[k] = { cause: canSeeCause_(me, k.split('|')[0]) ? sudden[k].cause : '', mark: sudden[k].mark }; });
+  return out;
+}
+// 文の中の「佐藤 2/3：急な休み（子の看護・有）」から、見られない人には理由を抜いて「（有）」にする（前に入れたお知らせにも効くように、見せるときに抜く）
+function hideCause_(text, me) {
+  const re = new RegExp('(^|：)([^：]*?)( \\d+/\\d+(?:〜\\d+/\\d+)?：急な休み（)(?:' + Object.keys(ABSENCE_CAUSES).map(k => ABSENCE_CAUSES[k]).join('|') + ')・', 'g');
+  return String(text || '').replace(re, (m, head, name, rest) => canSeeCause_(me, name) ? m : head + name + rest);
+}
 // 確定版に、確定後に承認された変更を順に重ねる
 function actual_(conf) {
   const data = JSON.parse(JSON.stringify(conf.data || {}));
@@ -2092,12 +2105,12 @@ function publicChange_(r, me) {
   let want = null;
   if (r.want) { const w = JSON.parse(r.want); want = { date: w.date, accept: w.accept, acceptLabel: WANT_ACCEPT[w.accept] || '', note: w.note || '' }; }
   return { id: r.id, kind: r.kind, kindLabel: CHANGE_KINDS[r.kind], requester: r.requester, partner: r.partner, status: r.status,
-    statusLabel: CHANGE_STATUS[r.status] || r.status, cells: JSON.parse(r.cells || '[]'), summary: r.summary,
+    statusLabel: CHANGE_STATUS[r.status] || r.status, cells: JSON.parse(r.cells || '[]'), summary: hideCause_(r.summary, me),
     deviations: JSON.parse(r.deviations || '[]'), reason: canSeeReason ? r.reason : (r.reason ? '（理由は管理者だけが見られます）' : ''),
     createdAt: r.createdAt, updatedAt: r.updatedAt, partnerAt: r.partnerAt, partnerBy: r.partnerBy, approverAt: r.approverAt,
     approverBy: r.approverBy, rejectedBy: r.rejectedBy, note: r.note, revertOf: r.revertOf || '', revertedBy: r.revertedBy || '',
     want: want, offeredAt: r.offeredAt || '', requesterAt: r.requesterAt || '', label: r.label || '',
-    absence: r.absence ? (a => ({ causeLabel: ABSENCE_CAUSES[a.cause] || '', mark: a.mark, note: canSeeReason || (a.covers || []).some(c => c.name === me.name) ? a.note || '' : '', by: a.by, proxy: !!a.proxy }))(JSON.parse(r.absence)) : null,
+    absence: r.absence ? (a => ({ causeLabel: canSeeReason ? ABSENCE_CAUSES[a.cause] || '' : '', mark: a.mark, note: canSeeReason ? a.note || '' : '', by: a.by, proxy: !!a.proxy }))(JSON.parse(r.absence)) : null,
     outside: !!r.furiAdj };
 }
 

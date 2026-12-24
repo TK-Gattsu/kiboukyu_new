@@ -90,6 +90,9 @@ table.list tr.inactive td { color: #AAA; }
 .pill.adjust { background: var(--orange-light); color: var(--orange); }
 .alert { background: var(--red-light); border: 1px solid #E8A39B; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.7; margin-top: 8px; }
 .menu .badge { display: inline-block; font-size: 11px; background: var(--red); color: white; border-radius: 10px; padding: 1px 8px; margin-left: 6px; font-weight: bold; }
+.lim { display: inline-block; font-size: 11px; font-weight: bold; line-height: 1.5; color: #5B4A8A; background: #F0ECFA; border: 1px solid #C9BEE8; border-radius: 10px; padding: 0 8px; margin: 0 4px; vertical-align: middle; white-space: normal; }
+.lim::before { content: '\1F512'; margin-right: 3px; font-size: 10px; }
+.menu .item .lim { display: table; margin: 4px 0 0; }
 .chip { display: inline-block; border-radius: 3px; padding: 1px 5px; font-weight: bold; font-size: 11px; border: 1px solid; line-height: 1.3; }
 .chip.mark { background: #EEE; color: #444; border-color: #BBB; font-weight: normal; }
 .rounds { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -267,7 +270,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <section id="v-users" style="display:none;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>スタッフ・権限の管理</h2>
+      <h2>スタッフ・権限の管理<span class="lim">システム管理者だけに表示</span></h2>
       <p class="hint">スタッフを登録し、仮のIDと仮パスワードを配ります（本人は初回ログイン時に、自分の職員番号（6桁）とパスワードを登録します）。
         「承認者」にチェックした人が、勤務変更を承認できる管理者になります。「システム管理者」はすべての操作ができます。</p>
       <div class="toolbar">
@@ -291,8 +294,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <section id="v-log" style="display:none;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>操作記録</h2>
-      <p class="hint">ログイン・スタッフの登録や権限の変更・パスワード再発行などの記録です（新しい順に最大300件）。システム管理者だけが見られます。</p>
+      <h2>操作記録<span class="lim">システム管理者だけに表示</span></h2>
+      <p class="hint">ログイン・スタッフの登録や権限の変更・パスワード再発行などの記録です（新しい順に最大300件）。</p>
       <div class="scroll">
         <table class="list">
           <thead><tr><th>日時</th><th>操作した人</th><th>操作</th><th>内容</th></tr></thead>
@@ -315,7 +318,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <p class="hint" style="margin-top:8px;">日付を押すと申請できます。平日の「残り」は、その日にあと何人休めるかです（1日5人まで）。</p>
     </div>
     <div class="card">
-      <h2>自分の申請</h2>
+      <h2>自分の申請<span class="lim">申請の種類は、あなたとシステム管理者だけに表示</span></h2>
+      <p class="hint">休みが5人を超えた日は、その日に申請している人どうしに名前だけが見えます（有・夏などの種類は見えません）。勤務表が配布されると、全員に見えます。</p>
       <div id="rq-mine"></div>
     </div>
   </section>
@@ -324,7 +328,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <section id="v-wf" style="display:none;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>期間</h2>
+      <h2>期間<span class="lim">システム管理者だけに表示</span></h2>
       <p id="wf-period" style="font-weight:bold;"></p>
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
         <div><label class="f" for="wf-start">開始日</label><input type="date" id="wf-start"></div>
@@ -334,7 +338,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <p class="hint">勤務表を作る期間です（6か月以内）。勤務表作成アプリのデータを読み込むと、その期間になります。</p>
     </div>
     <div class="card">
-      <h2>作成の流れ</h2>
+      <h2>作成の流れ<span class="lim">システム管理者だけに表示</span></h2>
       <div class="radio-list" id="wf-flows"></div>
       <div id="wf-dutyopts" style="margin-left:18px; border-left:3px solid var(--border); padding-left:12px;">
         <label class="f">申請の受付の分け方</label>
@@ -348,12 +352,12 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <button class="btn" style="margin-top:10px;" onclick="saveFlow()">流れを保存</button>
     </div>
     <div class="card">
-      <h2>申請の受付</h2>
+      <h2>申請の受付<span class="lim">システム管理者だけに表示</span></h2>
       <div id="wf-rounds"></div>
       <p class="hint" id="wf-roundhint"></p>
     </div>
     <div class="card">
-      <h2>時間休の設定</h2>
+      <h2>時間休の設定<span class="lim">システム管理者だけに表示</span></h2>
       <div class="form-row">
         <div style="min-width:120px;"><label class="f" for="hr-start">始業</label><input type="time" id="hr-start" step="300"></div>
         <div style="min-width:120px;"><label class="f" for="hr-end">終業</label><input type="time" id="hr-end" step="300"></div>
@@ -375,7 +379,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <div id="hr-usage"></div>
     </div>
     <div class="card">
-      <h2>勤務表データ（勤務表作成アプリとの受け渡し）</h2>
+      <h2>勤務表データ（勤務表作成アプリとの受け渡し）<span class="lim">システム管理者だけに表示</span></h2>
       <p id="wf-state" class="hint"></p>
       <div class="toolbar">
         <label class="btn btn-sm" style="display:inline-block;">勤務表作成アプリのJSONを読み込む<input type="file" accept=".json" style="display:none" onchange="importState(this)"></label>
@@ -390,7 +394,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <section id="v-reqadmin" style="display:none;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>申請の一覧・取り込み</h2>
+      <h2>申請の一覧・取り込み<span class="lim">システム管理者だけに表示</span></h2>
       <div id="ra-head"></div>
       <div class="toolbar" style="margin-top:8px;">
         <button class="btn btn-green btn-sm" onclick="importRequests()">申請を勤務表に取り込む</button>
@@ -406,7 +410,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 <section id="v-kinmu" style="display:none;">
   <div class="kinmu-bar">
     <button class="back" style="margin:0;" onclick="show('home')">← メニューに戻る</button>
-    <b>勤務表の作成</b>
+    <b>勤務表の作成</b><span class="lim">システム管理者だけに表示</span>
     <span class="hint" id="km-status">読み込み中…</span>
     <span style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;">
       <button class="btn btn-gray btn-sm" onclick="reloadKinmu()">最新の内容を読み込み直す</button>
@@ -426,7 +430,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <div id="sc-head"></div>
       <div class="toolbar" style="margin-top:8px;">
         <span class="seg"><button id="sc-mode-me" onclick="setScMode('me')">自分の勤務</button><button id="sc-mode-all" onclick="setScMode('all')">全員</button></span>
-        <button class="btn btn-gray btn-sm" id="sc-xlsx" style="display:none; margin-left:auto;" onclick="exportScheduleXlsx()">Excelでダウンロード（全員）</button>
+        <span id="sc-xlsx" style="display:none; margin-left:auto;"><span class="lim">承認者・システム管理者だけに表示</span><button class="btn btn-gray btn-sm" onclick="exportScheduleXlsx()">Excelでダウンロード（全員）</button></span>
       </div>
       <div class="tabs" id="sc-tabs"></div>
       <div id="sc-body"></div>
@@ -461,7 +465,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <div id="cg-preview"></div>
     </div>
     <div class="card">
-      <h2>自分の申請</h2>
+      <h2>自分の申請<span class="lim">あなたと相手・承認者・システム管理者だけに表示</span></h2>
+      <p class="hint">募集中のものは、全員に見えます。承認されて勤務表が変わったことは、「勤務表を見る」で全員に見えます。</p>
       <div id="cg-mine"></div>
     </div>
   </div>
@@ -472,7 +477,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <div style="max-width:1000px; margin:0 auto; padding:16px;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>自分あての承認</h2>
+      <h2>自分あての承認<span class="lim">あなたと申請した人・承認者・システム管理者だけに表示</span></h2>
       <p class="hint">ほかの人から頼まれた交代・受け渡し・振休の交換です。承認すると、承認者の確認に進みます。募集に申し出たものもここに出ます（承認者の承認の前なら、申し出を取り消せます）。</p>
       <div id="cm-list"></div>
     </div>
@@ -484,8 +489,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <div style="max-width:1000px; margin:0 auto; padding:16px;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>管理者の承認</h2>
-      <p class="hint">承認すると、勤務表の実績に反映されます（「勤務表を見る」で変更したマスに印が付きます）。条件から外れる申請の理由は、システム管理者・承認者と申請者本人だけが見られます。</p>
+      <h2>管理者の承認<span class="lim">承認者・システム管理者だけに表示</span></h2>
+      <p class="hint">承認すると、勤務表の実績に反映されます（「勤務表を見る」で変更したマスに印が付きます）。条件から外れる申請の理由と、急な休みの理由・メモは、承認者・システム管理者と申請した本人だけが見られます。</p>
       <div class="toolbar"><span class="seg"><button id="ca-f-wait" onclick="setCaFilter('wait')">承認待ち</button><button id="ca-f-all" onclick="setCaFilter('all')">すべて</button></span></div>
       <div id="ca-list"></div>
     </div>
@@ -497,7 +502,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <div style="max-width:1200px; margin:0 auto; padding:16px;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>実績の集計・分析</h2>
+      <h2>実績の集計・分析<span class="lim">承認者・システム管理者だけに表示</span></h2>
       <p class="hint">確定した勤務表に、確定後に承認された勤務変更を重ねた「実績」を集計します。期間ごとに最後に確定した版を使います。</p>
       <div class="toolbar">
         <label style="font-size:13px; font-weight:bold;">範囲 <select id="st-scope" style="width:auto; font-size:13px; padding:4px 6px;"></select></label>
@@ -515,8 +520,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   <div style="max-width:1000px; margin:0 auto; padding:16px;">
     <button class="back" onclick="show('home')">← メニューに戻る</button>
     <div class="card">
-      <h2>自分の集計</h2>
-      <p class="hint">確定した勤務表に、承認された勤務変更を重ねた「実績」から、あなたの回数を集計します（見えるのはあなたの分だけです）。</p>
+      <h2>自分の集計<span class="lim">あなたの分だけを表示</span></h2>
+      <p class="hint">確定した勤務表に、承認された勤務変更を重ねた「実績」から、あなたの回数を集計します。ほかのスタッフには、あなたの集計は見えません（承認者・システム管理者は「実績の集計・分析」で全員分を見られます）。</p>
       <div class="toolbar">
         <label style="font-size:13px; font-weight:bold;">範囲 <select id="ms-scope" style="width:auto; font-size:13px; padding:4px 6px;"></select></label>
         <span class="hint" id="ms-range"></span>
@@ -554,6 +559,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
         <ul>
           <li>ログインすると、メニューの一番上に「<b>あなたの対応待ち</b>」（あなたが承認する・決める申請）と「<b>あなたの申請中</b>」（まだ終わっていない自分の申請）が、何日たったかと一緒に出ます（3日以上はオレンジ、7日以上は赤）。押すとその画面が開きます。</li>
           <li>メニューの上に「<b>お知らせ</b>」が出ているときは、交代を頼まれた・申請が承認された・却下された、などの知らせです。押すとその画面が開きます。</li>
+          <li><span class="lim">○○だけに表示</span> の印は、そこが<b>限られた人だけに見えている</b>ことを表します（例：「承認者・システム管理者だけに表示」）。</li>
           <li>メニューに「承認待ち ○件」「⚠ 人数超過」などの赤い印が出たら、その画面を確認してください。</li>
         </ul>
       </details>
@@ -603,6 +609,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
               <li>平日は選んだ記号が勤務表に入り、土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。</li>
               <li>日直・夜勤・残り当番の日は、「<b>代わりに入った（入る）人</b>」を選びます（夜勤は翌日の明も一緒に移ります）。土日祝の当番の振休は、代わりに入った人のものになります。</li>
               <li>承認者の承認で勤務表に反映され、赤い枠で「急な休み」とわかるように表示されます（休みの人数の上限・連続勤務の条件は問いません）。</li>
+              <li>理由とメモは、承認者・システム管理者と本人だけに見えます。ほかの人（代わりに入った人を含む）には、急な休みであることと休みの扱い（有など）だけが見えます。</li>
             </ul></li>
           <li>前回からの繰越の振休は、今回の期間内に必ず取ります。また次回へ繰り越しになる申請（振休の交換・交代・受け渡し・承認後の取り消しを含む）はできません。</li>
           <li><b>時間休</b>：遅く来る・早く帰る・途中で抜けるときの、時間単位の有給です。
@@ -612,7 +619,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
               <li>1年度（4月から）の上限は40時間（5日×8時間）で、申請中の分も含めて数えます。今の使用時間は画面に出ます。</li>
               <li>時刻を変える・取り消すときも「時間休」で、その日を選んで行います。</li>
             </ul></li>
-          <li>休みが5人を超える・連続勤務が7日以上になる、などの条件から外れる場合は、理由（5文字以上）が必要です。理由はシステム管理者と承認者だけが見られます（交代の相手には見えません）。</li>
+          <li>休みが5人を超える・連続勤務が7日以上になる、などの条件から外れる場合は、理由（5文字以上）が必要です。理由は承認者・システム管理者と申請した本人だけが見られます（交代の相手には見えません）。</li>
           <li>承認される前なら、「自分の申請」の「<b>取り下げる</b>」で取り下げられます。</li>
           <li>承認されたあとに取り消したいときは、「自分の申請」の「<b>承認後の取り消しを申請</b>」を押します。元の申請と同じく、相手（交代・受け渡し・振休の交換のとき）と承認者の承認で、勤務表が元に戻ります。承認後に同じマスがさらに変わっているときは、取り消せません。</li>
         </ul>
@@ -636,7 +643,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
     </div>
 
     <div class="card help" data-role="approver">
-      <h2>承認者向け</h2>
+      <h2>承認者向け<span class="lim">承認者・システム管理者だけに表示</span></h2>
       <details open><summary>勤務変更を承認する</summary>
         <ol>
           <li>承認待ちの申請があると、お知らせが届き、メニューの「<b>管理者の承認</b>」に件数が出ます。メニューの一番上の「<b>あなたの対応待ち</b>」にも、承認者の番になってから何日たったかと一緒に出ます（古いものから順に並びます）。</li>
@@ -672,7 +679,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
     </div>
 
     <div class="card help" data-role="sysadmin">
-      <h2>システム管理者向け</h2>
+      <h2>システム管理者向け<span class="lim">システム管理者だけに表示</span></h2>
       <details open><summary>1期間の進め方（全体の流れ）</summary>
         <p><b>希望休が先</b>の場合：</p>
         <ol>
@@ -1001,21 +1008,21 @@ function renderMenu() {
     { title: '自分あての承認', desc: 'ほかの人から頼まれた交代・受け渡し・振休の交換を承認します。', go: 'chgme', key: 'toMe' },
     { title: '自分の集計', desc: '自分の日直・夜勤・有給・時間休などの回数を、月別・年度で見られます。', go: 'mystats' },
   ];
-  if (isApprover()) items.push({ title: '管理者の承認', desc: '勤務変更・追加を管理者として承認します。条件から外れる申請の理由も確認できます。', go: 'chgadm', key: 'approvals' });
-  if (isApprover()) items.push({ title: '実績の集計・分析', desc: '月別・年度の全体の集計、個人別の回数、確定版と実績の違い、勤務変更・時間休の分析。Excelにも書き出せます。', go: 'stats' });
+  if (isApprover()) items.push({ title: '管理者の承認', desc: '勤務変更・追加を管理者として承認します。条件から外れる申請の理由も確認できます。', go: 'chgadm', lim: LIM_AP, key: 'approvals' });
+  if (isApprover()) items.push({ title: '実績の集計・分析', desc: '月別・年度の全体の集計、個人別の回数、確定版と実績の違い、勤務変更・時間休の分析。Excelにも書き出せます。', go: 'stats', lim: LIM_AP });
   if (isAdmin()) {
-    items.push({ title: '期間・流れ・受付の設定', desc: '期間、作成の流れ（希望休が先／当番が先）、申請の受付開始・締め切り、時間休の設定、勤務表作成アプリとの受け渡し。', go: 'wf' });
-    items.push({ title: '申請の一覧・取り込み', desc: '全員の申請を日ごとに確認し、代わりに入力したり、勤務表に取り込んだりします。', go: 'reqadmin' });
-    items.push({ title: '勤務表の作成', desc: '勤務表作成アプリで日直・夜勤・振休・残り当番を作り、確定してスタッフに配布します。', go: 'kinmu' });
-    items.push({ title: 'スタッフ・権限の管理', desc: 'スタッフのID登録、仮パスワードの発行、承認者・システム管理者の指名。', go: 'users' });
-    items.push({ title: '操作記録', desc: 'ログインや権限変更などの記録を確認します。', go: 'log' });
+    items.push({ title: '期間・流れ・受付の設定', desc: '期間、作成の流れ（希望休が先／当番が先）、申請の受付開始・締め切り、時間休の設定、勤務表作成アプリとの受け渡し。', go: 'wf', lim: LIM_AD });
+    items.push({ title: '申請の一覧・取り込み', desc: '全員の申請を日ごとに確認し、代わりに入力したり、勤務表に取り込んだりします。', go: 'reqadmin', lim: LIM_AD });
+    items.push({ title: '勤務表の作成', desc: '勤務表作成アプリで日直・夜勤・振休・残り当番を作り、確定してスタッフに配布します。', go: 'kinmu', lim: LIM_AD });
+    items.push({ title: 'スタッフ・権限の管理', desc: 'スタッフのID登録、仮パスワードの発行、承認者・システム管理者の指名。', go: 'users', lim: LIM_AD });
+    items.push({ title: '操作記録', desc: 'ログインや権限変更などの記録を確認します。', go: 'log', lim: LIM_AD });
   }
   items.push({ title: '使い方', desc: 'この画面の使い方です（' + (isAdmin() ? 'システム管理者・承認者・スタッフ' : isApprover() ? '承認者・スタッフ' : 'スタッフ') + '向け）。', go: 'help' });
   items.push({ title: 'パスワード・職員番号の変更', desc: '自分のパスワードや、ログインに使う職員番号を変更します。', go: 'password' });
   document.getElementById('menu').innerHTML = items.map((it, i) =>
     '<button class="item' + (it.soon ? ' soon' : '') + '" data-i="' + i + '">' +
     '<b>' + esc(it.title) + (it.soon ? '<span class="tag">準備中（' + it.soon + '）</span>' : '') + '</b>' +
-    '<span>' + esc(it.desc) + '</span></button>').join('');
+    '<span>' + esc(it.desc) + '</span>' + (it.lim ? lim(it.lim) : '') + '</button>').join('');
   document.querySelectorAll('#menu .item').forEach(el => {
     const it = items[Number(el.dataset.i)];
     el.onclick = () => { if (it.go) show(it.go); };
@@ -1056,9 +1063,9 @@ async function loadTodo() {
     const li = (x, word, what) => '<li data-link="' + TODO_LINK[x.as] + '">' + todoDays(x, word) +
       '<span><b>' + esc(x.kindText) + '</b>：' + esc(x.summary) + (x.as !== 'mine' && x.requester ? '（' + esc(x.requester) + 'さん）' : '') + '</span><span class="st">' + esc(what) + '</span></li>';
     el.innerHTML = '<div class="card" style="border-color:' + (t.todo.length ? 'var(--orange)' : 'var(--border)') + ';">' +
-      (t.todo.length ? '<h2 style="margin:0;">あなたの対応待ち（' + t.todo.length + '件）</h2>' +
+      (t.todo.length ? '<h2 style="margin:0;">あなたの対応待ち（' + t.todo.length + '件）' + lim(LIM_ME) + '</h2>' +
         '<ul class="ntc todo">' + t.todo.map(x => li(x, '待ち', TODO_AS[x.as])).join('') + '</ul>' : '') +
-      (t.mine.length ? '<p class="todo-h">あなたの申請中（' + t.mine.length + '件）</p>' +
+      (t.mine.length ? '<p class="todo-h">あなたの申請中（' + t.mine.length + '件）' + (t.todo.length ? '' : lim(LIM_ME)) + '</p>' +
         '<ul class="ntc todo">' + t.mine.map(x => li(x, '申請から', x.statusText)).join('') + '</ul>' : '') +
       '<p class="hint" style="margin:4px 0 0;">日数は、あなたの番になってから（申請中は申請してから）の日数です。押すとその画面を開きます。</p></div>';
     el.querySelectorAll('.todo li').forEach(x => { x.onclick = () => show(x.dataset.link); });
@@ -1068,6 +1075,9 @@ async function loadTodo() {
 /* ============================================================
    お知らせ（勤務変更の承認依頼・承認・却下・取り消しなど）
    ============================================================ */
+// 限定して見えているところの印（だれに見えるか）
+const LIM_AP = '承認者・システム管理者だけに表示', LIM_AD = 'システム管理者だけに表示', LIM_ME = 'あなただけに表示', LIM_RS = '承認者・システム管理者と本人だけに表示';
+function lim(t) { return '<span class="lim">' + esc(t) + '</span>'; }
 let NTC_ALL = false;
 async function loadNotices() {
   const el = document.getElementById('home-notices');
@@ -1076,7 +1086,7 @@ async function loadNotices() {
     if (!n.items.length) { el.innerHTML = ''; return; }
     const list = NTC_ALL ? n.items : n.items.filter((x, i) => !x.read || i < 5);
     el.innerHTML = '<div class="card" style="border-color:' + (n.unread ? 'var(--red)' : 'var(--border)') + ';"><div class="toolbar" style="margin:0;"><h2 style="margin:0;">お知らせ' +
-      (n.unread ? '<span class="badge">未読 ' + n.unread + '件</span>' : '') + '</h2><span style="margin-left:auto; display:flex; gap:6px;">' +
+      (n.unread ? '<span class="badge">未読 ' + n.unread + '件</span>' : '') + lim(LIM_ME) + '</h2><span style="margin-left:auto; display:flex; gap:6px;">' +
       (n.unread ? '<button class="btn btn-gray btn-sm" id="ntc-readall">すべて既読にする</button>' : '') +
       (n.items.length > list.length || NTC_ALL ? '<button class="btn btn-gray btn-sm" id="ntc-more">' + (NTC_ALL ? '少なく表示' : 'もっと見る') + '</button>' : '') + '</span></div>' +
       '<ul class="ntc">' + list.map(x => '<li class="' + (x.read ? 'read' : 'unread') + '" data-id="' + esc(x.id) + '" data-link="' + esc(x.link) + '"><span class="at">' + esc(fmtDateTime(x.at)) + '</span><span>' + esc(x.text) + '</span></li>').join('') + '</ul>' +
@@ -1311,7 +1321,7 @@ function renderReq() {
   // 自分が申請している日が上限を超えているときの注意
   if (RV.my.overDays.length) {
     const adj = RV.rounds.find(r => r.status === 'adjust' || r.adjustTo);
-    h += '<div class="alert"><b>⚠ 休みの人数が上限（' + RV.cap + '人）を超えている日に申請しています</b><br>' + RV.my.overDays.map(o =>
+    h += '<div class="alert"><b>⚠ 休みの人数が上限（' + RV.cap + '人）を超えている日に申請しています</b>' + lim('その日に申請している人とシステム管理者だけに表示') + '<br>' + RV.my.overDays.map(o =>
       esc(mdw(o.date)) + '　休み' + o.count + '人：' + (o.others.length ? 'あなたのほかに ' + esc(o.others.join('・')) + ' さんが申請' : 'あなたの申請') +
       (o.fixed > 0 ? '（ほかに勤務表で休み' + o.fixed + '人）' : '')).join('<br>') +
       '<br><span style="font-size:12px;">同じ日に申請している人どうしで相談し、取り消すか別の日に移して調整してください' +
@@ -1866,13 +1876,13 @@ function renderSchedule() {
         const lv = leaveOf(c, n, d.date), mk = (c.data[n] || {})[d.date] || '';
         if (lv) return '<td class="lv" title="' + esc(lv) + '">' + esc(lv.slice(0, 1)) + '</td>';
         const st = markStyle(mk), ch = (SV.changed || {})[n + '|' + d.date], sd = (SV.sudden || {})[n + '|' + d.date];
-        return '<td class="' + (d.rest ? 'rest' : '') + (ch ? ' chg' : '') + (sd ? ' sud' : '') + '" title="' + esc(sd ? suddenText(mk) + '（急な休み・' + sd.cause + '）' : markText(mk) + (ch ? '（確定後に変更）' : '')) + '"' + (st ? ' style="color:' + st[1] + '; font-weight:bold;"' : '') + '>' +
+        return '<td class="' + (d.rest ? 'rest' : '') + (ch ? ' chg' : '') + (sd ? ' sud' : '') + '" title="' + esc(sd ? suddenText(mk) + '（急な休み' + (sd.cause ? '・' + sd.cause + '）【理由は' + LIM_RS + '】' : '）') : markText(mk) + (ch ? '（確定後に変更）' : '')) + '"' + (st ? ' style="color:' + st[1] + '; font-weight:bold;"' : '') + '>' +
           (sd ? (isHourlyC(mk) ? '<span class="hr">有<span class="su">急</span></span><span class="hr">' + esc(mk.slice(1)) + '</span>'
             : mk ? '<span class="hr">' + esc(mk) + '</span><span class="hr su">急</span>' : '<span class="su">急</span>') : gridHtml(mk)) + '</td>';
       }).join('') + '</tr>';
     });
   });
-  h += '</tbody></table></div><p class="hint">' + (isApprover() ? '右上の「Excelでダウンロード（全員）」で、この表を同じ書式のExcel（月ごとに1シート、A4横で印刷できる設定）で保存できます。' : '') + 'オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、「有・急」のように休みの記号と「急」が出ます（土日祝の当番を休んだ日は「急」だけ）。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
+  h += '</tbody></table></div><p class="hint">' + (isApprover() ? '右上の「Excelでダウンロード（全員）」で、この表を同じ書式のExcel（月ごとに1シート、A4横で印刷できる設定）で保存できます。' : '') + 'オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、「有・急」のように休みの記号と「急」が出ます（土日祝の当番を休んだ日は「急」だけ）。' + (isApprover() ? '急な休みの理由は、マスにカーソルを合わせると出ます' + lim(LIM_RS) + '。' : '急な休みの理由は、承認者・システム管理者と本人だけに見えます。') + '振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
   h += furiAllHtml(SV);
   body.innerHTML = h;
 }
@@ -1907,7 +1917,7 @@ function furiAllHtml(sv) {
     '<tr class="' + (n === ME.name ? 'mine' : '') + '"><td class="l">' + esc(n) + '</td><td>' + by[n].length + '</td><td class="l">' + by[n].map(r => esc(carryText(r))).join('、') + '</td></tr>').join('') + '</table></div>'
     : '<p class="hint">次回へ繰り越す振休はありません。</p>';
   if (isApprover() && (sv.furi.orphans.length || sv.furi.kibouUnmatched.length)) {
-    h += '<p class="err">⚠ 確認が必要な振休：' + sv.furi.orphans.map(o => esc(o.name + ' ' + md(o.date) + '（' + o.label + '・対応する出勤なし）')).concat(
+    h += '<p class="err">' + lim(LIM_AP) + '⚠ 確認が必要な振休：' + sv.furi.orphans.map(o => esc(o.name + ' ' + md(o.date) + '（' + o.label + '・対応する出勤なし）')).concat(
       sv.furi.kibouUnmatched.map(k => esc(k.name + ' ' + md(k.date) + '（振◆・充てる出勤なし）'))).join('、') + '</p>';
   }
   h += '<p class="hint">振休の対象（土日祝の日直・業務・夜勤入り・夜勤明けと前回からの繰越）のうち、この期間に振休の日が決まっていない分です。勤務変更が承認されると、ここにも反映されます。</p>';
@@ -2062,11 +2072,11 @@ function renderChgForm() {
       : '<p class="notice">この期間に、あなたの振休（日付つき・振◆・次回へ繰越）はありません。</p>';
   } else if (CG_KIND === 'absence') {
     const proxyOk = isApprover() || isAdmin();
-    h = (proxyOk ? '<div class="form-row"><div><label class="f">だれの休み</label><select id="cg-for">' +
+    h = (proxyOk ? '<div class="form-row"><div><label class="f">だれの休み' + lim(LIM_AP) + '</label><select id="cg-for">' +
         CG.sv.confirmed.teams.map(t => '<optgroup label="' + esc(t[0]) + '">' + t[1].map(n => '<option value="' + esc(n) + '"' + (n === me ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</optgroup>').join('') + '</select></div></div>' : '') +
       '<div class="form-row"><div><label class="f">休んだ（休む）日</label><select id="cg-afrom"><option value="">選んでください</option>' + dateOptions(all) + '</select></div>' +
       '<div><label class="f">まで（続けて休むとき）</label><select id="cg-ato"><option value="">1日だけ</option>' + dateOptions(all) + '</select></div></div>' +
-      '<div class="form-row"><div><label class="f">理由</label><select id="cg-cause">' + Object.keys(ABS_CAUSES).map(k => '<option value="' + k + '">' + esc(ABS_CAUSES[k]) + '</option>').join('') + '</select></div>' +
+      '<div class="form-row"><div><label class="f">理由' + lim(LIM_RS) + '</label><select id="cg-cause">' + Object.keys(ABS_CAUSES).map(k => '<option value="' + k + '">' + esc(ABS_CAUSES[k]) + '</option>').join('') + '</select></div>' +
       '<div><label class="f">休みの扱い</label><select id="cg-amark">' + Object.keys(ABS_MARKS).map(k => '<option value="' + k + '">' + esc(ABS_MARKS[k]) + '</option>').join('') +
       '<option value="hourly">時間休（遅く来た・早く帰った・途中で抜けた）</option></select></div></div>' +
       '<div id="cg-ahourly" style="display:none;"><div class="form-row"><div><label class="f">種類</label><select id="cg-way"><option value="late">遅く来た（始業から休む）</option><option value="early">早く帰った（終業まで休む）</option><option value="middle">途中で抜けた</option></select></div>' +
@@ -2076,7 +2086,7 @@ function renderChgForm() {
       '<p id="cg-hcalc" style="font-weight:bold; margin:4px 0;"></p>' +
       '<p class="hint">時間休と同じく、平日のふつうの勤務の日に1時間単位で入れ、年度の上限（' + CG.hourly.cap + '時間）に数えます。1日だけ選べます。勤務表には「有12-17」のように入り、急な休みとして「急」も表示されます。</p></div>' +
       '<div id="cg-covers"></div>' +
-      '<div style="margin:6px 0;"><label class="f" for="cg-anote">メモ（任意・承認者とシステム管理者に見えます）</label><input type="text" id="cg-anote" maxlength="200" placeholder="例：発熱のため。"></div>' +
+      '<div style="margin:6px 0;"><label class="f" for="cg-anote">メモ（任意）' + lim(LIM_RS) + '</label><input type="text" id="cg-anote" maxlength="200" placeholder="例：発熱のため。"></div>' +
       '<p class="hint">平日は選んだ記号（有・特・夏）が勤務表に入り、「有・急」のように表示されます。土日祝は休みになります。もともと休みの日（有・夏・特・振休・×・夜勤明けなど）は変わりません。勤務表では赤い枠で急な休みとわかるように表示され、実績の集計で理由ごとに数えます。' +
       '日直・夜勤・残り当番の日は、代わりに入った（入る）人を選んでください（夜勤は翌日の明も一緒に移ります）。' + (proxyOk ? '<br>承認者・システム管理者がほかの人の分を入れると、承認済みとしてすぐ勤務表に反映されます。' : '') + '</p>';
   } else if (CG_KIND === 'hourly') {
@@ -2262,8 +2272,8 @@ async function previewChg() {
       h += '<div class="dev"><b>⚠ 条件から外れます（急な休みのため、理由は要りません）</b><br>' + r.deviations.map(esc).join('<br>') + '</div>';
     } else if (r.deviations.length) {
       h += '<div class="dev"><b>⚠ 条件から外れます</b><br>' + r.deviations.map(esc).join('<br>') + '</div>' +
-        '<label class="f" for="cg-reason">理由（必須・5文字以上）</label><textarea id="cg-reason" style="min-height:70px;" placeholder="例：家族の通院の付き添いのため。交代できる人がいなかったため。"></textarea>' +
-        '<p class="hint">理由は、システム管理者と承認者（とあなた）だけが見られます。交代の相手には見えません。</p>';
+        '<label class="f" for="cg-reason">理由（必須・5文字以上）' + lim(LIM_RS) + '</label><textarea id="cg-reason" style="min-height:70px;" placeholder="例：家族の通院の付き添いのため。交代できる人がいなかったため。"></textarea>' +
+        '<p class="hint">理由は、交代の相手には見えません。</p>';
     }
     const direct = r.kind === 'absence' && r.proxy && (isAdmin() || !(r.absence && r.absence.covers.some(c => c.name === ME.name)));
     h += '<p class="hint">' + (direct ? '代わりに入れるため、承認済みとしてすぐ勤務表に反映されます。' : (r.partner ? r.partner + 'さんの承認 → 承認者の承認' : '承認者の承認') + 'で、勤務表に反映されます。') + '</p>' +
@@ -2325,8 +2335,7 @@ async function previewOffer(id, kind, furiMode) {
     let h = '<div class="mg-box"><b>' + (kind === 'hand' ? 'この勤務を引き受けます' : 'この内容で交代を申し出ます') + '</b>（オレンジのマスが変わります）' + cellsTable(r.cells) +
       monthsOfCells(r.cells).map(m => miniGrid(CG.sv, names, m, { cells: r.cells })).join('') + furiAsksHtml(r.furiAsks, 'of-fm');
     if (r.deviations.length) h += '<div class="dev"><b>⚠ 条件から外れます</b><br>' + r.deviations.map(esc).join('<br>') + '</div>' +
-      '<label class="f" for="of-reason">理由（必須・5文字以上）</label><textarea id="of-reason" style="min-height:60px;"></textarea>' +
-      '<p class="hint">理由は、システム管理者と承認者（と募集した人・あなた）だけが見られます。</p>';
+      '<label class="f" for="of-reason">理由（必須・5文字以上）' + lim('承認者・システム管理者・募集した人・あなただけに表示') + '</label><textarea id="of-reason" style="min-height:60px;"></textarea>';
     h += '<p class="hint">' + (kind === 'hand' ? '承認者の承認' : esc(c.requester || '募集した人') + 'さんの確認 → 承認者の承認') + 'で、勤務表に反映されます。</p>' +
       '<button class="btn btn-green" id="of-go">申し出る</button> <button class="btn btn-gray" id="of-cancel">やめる</button></div>';
     document.querySelectorAll('[id^=of-box-]').forEach(b => { if (b !== box) b.innerHTML = ''; });
@@ -2459,16 +2468,18 @@ function renderChgList(elId, list, mode) {
     const canApprove = c.status === 'wait_approver' && mode === 'adm' && (isAdmin() || (c.requester !== ME.name && c.partner !== ME.name));
     if (canPartner || canApprove)
       act = '<button class="btn btn-green btn-sm" data-ok="' + c.id + '">' + (canPartner && mode === 'adm' ? '受け手の代わりに承認' : '承認する') + '</button> <button class="btn btn-red btn-sm" data-ng="' + c.id + '">却下する</button>';
+    // 承認者の画面で、システム管理者だけに出るボタン
+    if (act && mode === 'adm' && (canPartner || c.status === 'approved')) act = lim(LIM_AD) + act;
     return '<div class="chg-card"><div class="top"><b>' + esc(c.kindLabel) + '</b><span class="pill ' + c.status + '">' + esc(c.statusLabel) + '</span>' +
       (c.revertedBy ? '<span class="pill withdrawn">取り消し済み</span>' : '') + (c.offeredAt ? '<span class="pill recruiting">募集への申し出</span>' : '') + '<span>' + esc(c.summary) + '</span>' +
       (c.label && CHG_SV && (CHG_SV.schedules || []).length > 1 ? '<span class="hint">（' + esc(c.label) + '）</span>' : '') + '</div>' +
       (c.kind === 'want' ? '<div>対象：' + esc(wantCellsText(c.cells)) + '（' + esc((c.want && c.want.acceptLabel) || '') + '）</div>' : cellsTable(c.cells)) +
       (c.want && c.want.note ? '<div class="reason">ひとこと：' + esc(c.want.note) + '</div>' : '') +
-      (c.absence ? '<div class="reason">急な休み：' + esc(c.absence.causeLabel) + '・' + esc(c.absence.mark) + (c.absence.note ? '　メモ：' + esc(c.absence.note) : '') + (c.absence.proxy ? '　（' + esc(c.absence.by) + 'さんが代理入力）' : '') + '</div>' : '') +
+      (c.absence ? '<div class="reason">急な休み：' + (c.absence.causeLabel ? esc(c.absence.causeLabel) + '・' : '') + (c.absence.mark === 'hourly' ? '時間休' : esc(c.absence.mark)) + (c.absence.note ? '　メモ：' + esc(c.absence.note) : '') + (c.absence.proxy ? '　（' + esc(c.absence.by) + 'さんが代理入力）' : '') + (c.absence.causeLabel ? lim(LIM_RS) : '') + '</div>' : '') +
       (c.outside ? '<div class="hint" style="color:var(--orange);">期間より前の勤務表（紙）の振休との交換です。承認されたら、紙の勤務表はシステム管理者が直します。</div>' : '') +
       (CHG_SV && CHG_SV.confirmed && c.kind !== 'want' ? '<button class="btn btn-gray btn-sm" data-mg="' + c.id + '">勤務表で確認 ▼</button><div class="mg-box" id="mg-' + c.id + '" style="display:none;"></div>' : '') +
       (c.deviations.length ? '<div class="dev">⚠ 条件から外れます：' + c.deviations.map(esc).join('／') + '</div>' : '') +
-      (c.reason ? '<div class="reason">理由：' + esc(c.reason) + '</div>' : '') +
+      (c.reason ? '<div class="reason">理由：' + esc(c.reason) + (c.reason.indexOf('（理由は管理者だけ') === 0 ? '' : lim(c.offeredAt ? '承認者・システム管理者・募集した人・申し出た人だけに表示' : LIM_RS)) + '</div>' : '') +
       '<div class="hint">' + steps.join(' → ') + '</div>' + (act ? '<div style="margin-top:6px;">' + act + '</div>' : '') + '</div>';
   }).join('');
   el.querySelectorAll('button[data-mg]').forEach(b => { b.onclick = async () => {
@@ -2505,9 +2516,9 @@ async function previewRevert(id, mode) {
     let h = '<div class="mg-box"><b>この申請を取り消して、申請前の勤務に戻します</b>' + cellsTable(r.cells) +
       (r.hoursNote ? '<p class="hint">' + esc(r.hoursNote) + '</p>' : '');
     if (r.deviations.length) h += '<div class="dev"><b>⚠ 条件から外れます</b><br>' + r.deviations.map(esc).join('<br>') + '</div>';
-    h += '<label class="f" for="rv-reason-' + id + '">取り消す理由' + (r.deviations.length ? '（必須・5文字以上）' : '（任意）') + '</label>' +
+    h += '<label class="f" for="rv-reason-' + id + '">取り消す理由' + (r.deviations.length ? '（必須・5文字以上）' : '（任意）') + lim(LIM_RS) + '</label>' +
       '<textarea id="rv-reason-' + id + '" style="min-height:60px;" placeholder="例：家族の予定が変わったため。"></textarea>' +
-      '<p class="hint">' + (r.partner ? esc(r.partner) + 'さんの承認 → 承認者の承認' : '承認者の承認') + 'で、勤務表が元に戻ります。理由は、システム管理者と承認者（とあなた）だけが見られます。</p>' +
+      '<p class="hint">' + (r.partner ? esc(r.partner) + 'さんの承認 → 承認者の承認' : '承認者の承認') + 'で、勤務表が元に戻ります。</p>' +
       '<button class="btn btn-orange" id="rv-go-' + id + '">取り消しを申請する</button></div>';
     box.innerHTML = h;
     document.getElementById('rv-go-' + id).onclick = async () => {
@@ -2656,7 +2667,7 @@ function stChanges() {
   h += '<h3 class="st">条件から外れる申請（理由つき）</h3>' + (C.deviations.length ? '<div class="scroll" style="max-height:50vh;"><table class="st"><tr><th class="l">日付</th><th class="l">申請者</th><th class="l">種類</th><th class="l">状態</th><th class="l">内容</th><th class="l">条件外</th><th class="l">理由</th></tr>' +
     C.deviations.map(x => '<tr><td class="l">' + esc(mdw(x.date)) + '</td><td class="l">' + esc(x.requester) + '</td><td class="l">' + esc(x.kind) + '</td><td class="l">' + esc(x.status) + '</td>' +
       '<td class="l" style="white-space:normal; min-width:200px;">' + esc(x.summary) + '</td><td class="l bad" style="white-space:normal; min-width:200px;">' + x.deviations.map(esc).join('<br>') + '</td><td class="l" style="white-space:normal; min-width:160px;">' + esc(x.reason) + '</td></tr>').join('') + '</table></div>' : '<p class="hint">なし</p>');
-  h += '<p class="hint">条件外の理由は、システム管理者と承認者だけが見られます。</p>';
+  h += '<p class="hint">条件外の理由は、承認者・システム管理者と申請した本人だけが見られます。</p>';
   return h;
 }
 function stHourly() {
@@ -2725,7 +2736,7 @@ function renderMyStats() {
   h += '<h3 class="st">勤務変更</h3>' + (ks.length ? '<table class="st"><tr><th class="l">種類</th><th>自分の申請</th><th>頼まれた</th><th>承認された</th></tr>' +
     ks.map(k => { const x = MS.kinds[k]; return '<tr><td class="l">' + esc(x.label) + '</td><td>' + x.mine + '</td><td>' + x.toMe + '</td><td>' + x.approved + '</td></tr>'; }).join('') + '</table>' : '<p class="hint">この範囲の勤務変更はありません。</p>');
   // 急な休み
-  if ((MS.absence || []).length) h += '<h3 class="st">急な休み（' + MS.absence.length + '日）</h3><table class="st"><tr><th class="l">日付</th><th class="l">理由</th><th class="l">勤務表</th><th class="l">代わりに入った人</th></tr>' +
+  if ((MS.absence || []).length) h += '<h3 class="st">急な休み（' + MS.absence.length + '日）' + lim(LIM_RS) + '</h3><table class="st"><tr><th class="l">日付</th><th class="l">理由</th><th class="l">勤務表</th><th class="l">代わりに入った人</th></tr>' +
     MS.absence.map(x => '<tr><td class="l">' + esc(mdw(x.date)) + '</td><td class="l">' + esc(x.cause) + '</td><td class="l">' + esc(stCellText(x.mark, x.rest)) + '</td><td class="l">' + esc(x.covers) + '</td></tr>').join('') + '</table>';
   // 確定版と実績の違い
   h += '<h3 class="st">確定したときから変わった自分のマス</h3>' + (MS.diff.length ? '<table class="st"><tr><th class="l">日付</th><th class="l">確定版</th><th></th><th class="l">実績</th><th class="l">変更の種類</th></tr>' +
@@ -2777,7 +2788,7 @@ async function exportStats() {
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  a.download = '実績集計_' + (ST.scope === 'all' ? 'すべて' : ST.scope.replace(/^fy:/, '').replace(/^label:/, '')) + (ST.scope.indexOf('fy:') === 0 ? '年度' : '') + '.xlsx';
+  a.download = '実績集計_' + (ST.scope === 'all' ? 'すべて' : ST.scope.replace(/^fy:/, '').replace(/^label:/, '')) + (ST.scope.indexOf('fy:') === 0 ? '年度' : '') + '（承認者・管理者用）.xlsx';
   document.body.appendChild(a); a.click(); a.remove();
 }
 
@@ -2825,7 +2836,7 @@ async function exportScheduleXlsx() {
     // 1行目: 表題
     const t = ws.getCell(1, 1);
     t.value = '勤務表　' + Number(k.slice(0, 4)) + '年' + Number(k.slice(5)) + '月　（' + c.label + '　第' + c.rev + '版' + (c.provisional ? '（仮）' : '') +
-      '　' + fmtDateTime(c.confirmedAt) + (c.provisional ? ' 仮の確定' : ' 確定') + '）';
+      '　' + fmtDateTime(c.confirmedAt) + (c.provisional ? ' 仮の確定' : ' 確定') + '）　【承認者・システム管理者だけ・スタッフへの配布不可】';
     t.font = { name: FONT, bold: true, size: 12 };
     ws.mergeCells(1, 1, 1, n + 1);
     ws.getRow(1).height = 20;
@@ -2905,7 +2916,7 @@ async function exportScheduleXlsx() {
   const out = await wb.xlsx.writeBuffer();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  a.download = '勤務表_' + c.label + '_第' + c.rev + '版' + (c.provisional ? '（仮）' : '') + '.xlsx';
+  a.download = '勤務表_' + c.label + '_第' + c.rev + '版' + (c.provisional ? '（仮）' : '') + '（承認者・管理者用）.xlsx';
   document.body.appendChild(a); a.click(); a.remove();
 }
 
