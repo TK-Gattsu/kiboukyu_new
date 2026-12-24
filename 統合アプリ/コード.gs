@@ -31,7 +31,7 @@ const ROLE_LABELS = { sysadmin: 'システム管理者', approver: '承認者' }
 
 // シートの列（1行目が見出し）
 const TABLES = {
-  users:    ['id', 'name', 'team', 'roles', 'salt', 'hash', 'active', 'mustChange', 'createdAt', 'updatedAt'],
+  users:    ['id', 'name', 'team', 'roles', 'salt', 'hash', 'active', 'mustChange', 'createdAt', 'updatedAt', 'email', 'mailOn'],   // email・mailOn＝承認者へのメール通知
   log:      ['at', 'userId', 'userName', 'action', 'detail'],
   docs:     ['key', 'part', 'text', 'updatedAt'],   // 勤務表の内容・設定（大きいので分割して保存）
   archives: ['key', 'part', 'text', 'updatedAt'],   // 過去の勤務表（読む回数が少ないので別シート）
@@ -119,7 +119,14 @@ function doGet() {
 // ------------------------------------------------------------
 // 初期設定（スクリプトエディタから1回だけ実行）
 // ------------------------------------------------------------
+// 下の「スクリプトエディタから実行」の関数は、名前が _ で終わらないため、そのままでは画面（ログイン前の人のブラウザも）から呼べてしまう。
+// 必ずはじめにこれを呼び、このスクリプトの持ち主が実行しているときだけ動くようにする
+function editorOnly_() {
+  const who = Session.getActiveUser().getEmail(), owner = Session.getEffectiveUser().getEmail();
+  if (!who || who !== owner) throw new Error('この処理は、スクリプトエディタからだけ実行できます。');
+}
 function 初期設定() {
+  editorOnly_();
   const users = rows_('users');
   if (users.some(u => hasRole_(u, 'sysadmin'))) {
     Logger.log('システム管理者はすでに登録されています。パスワードを忘れた場合は「管理者パスワード再発行」を実行してください。');
@@ -137,6 +144,7 @@ function 初期設定() {
 
 // システム管理者がパスワードを忘れたとき（スクリプトエディタから実行）
 function 管理者パスワード再発行() {
+  editorOnly_();
   const admins = rows_('users').filter(u => hasRole_(u, 'sysadmin'));
   if (!admins.length) { Logger.log('システム管理者がいません。「初期設定」を実行してください。'); return; }
   const out = admins.map(u => {
@@ -155,10 +163,11 @@ function 管理者パスワード再発行() {
 // 試験で入れたデータを消して、本番を始めるとき（スクリプトエディタから1回だけ実行）
 // - 消す前に、スプレッドシートを丸ごと複製して控えを残す（実行ログに控えのURLが出る）
 // - 消すもの: 勤務表・確定版・過去の勤務表・期間と受付の設定・希望休の申請・勤務変更・お知らせ・操作記録
-// - 残すもの: スタッフのID・パスワード・権限、時間休の設定
+// - 残すもの: スタッフのID・パスワード・権限、時間休の設定、メール通知の設定
 function 試験データを消す() {
+  editorOnly_();
   const ss = db_();
-  const keepHourly = docGet_('hourly');
+  const keepHourly = docGet_('hourly'), keepMail = docGet_('mail');
   const copy = ss.copy('勤務管理データ（試験の控え ' + todayJst_() + '）');
   ['docs', 'archives', 'requests', 'changes', 'notices', 'log'].forEach(name => {
     const sh = ss.getSheetByName(name);
@@ -166,10 +175,21 @@ function 試験データを消す() {
   });
   Object.keys(DOC_MEMO).forEach(k => { delete DOC_MEMO[k]; });
   if (keepHourly) docPut_('hourly', keepHourly);
+  if (keepMail) docPut_('mail', keepMail);
   log_(null, '試験データの消去', '控え: ' + copy.getName());
-  Logger.log('試験データを消しました。スタッフのIDと時間休の設定は残っています。');
+  Logger.log('試験データを消しました。スタッフのIDと、時間休・メール通知の設定は残っています。');
   Logger.log('消す前の控え: ' + copy.getName() + ' ' + copy.getUrl());
   return { copy: copy.getName(), url: copy.getUrl() };
+}
+
+// 承認者へのメール通知を使えるようにする（スクリプトエディタから1回実行）。
+// メールを送る許可と、5分ごとの自動実行の登録をする。いつ・だれに送るかは、アプリの「メール通知の設定」で決める
+function メール通知の準備() {
+  editorOnly_();
+  const rest = MailApp.getRemainingDailyQuota();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'mailTick').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('mailTick').timeBased().everyMinutes(5).create();
+  Logger.log('準備ができました（今日あと' + rest + '通まで送れます）。アプリをデプロイしてから、メニューの「メール通知の設定」で時刻などを決めてください。');
 }
 
 // ------------------------------------------------------------
@@ -640,7 +660,7 @@ const ACTIONS = {
       toMe: all.filter(r => r.partner === me.name && r.status === 'wait_partner').length,
       mine: all.filter(r => r.requester === me.name && r.status === 'wait_requester').length,   // 交代の申し出を確かめる
       wanted: all.filter(r => r.status === 'recruiting' && r.requester !== me.name && JSON.parse(r.want || '{}').date >= todayJst_()).length,
-      approvals: approver ? all.filter(r => r.status === 'wait_approver' && r.requester !== me.name && r.partner !== me.name).length : 0,
+      approvals: approver ? all.filter(r => canApproveRow_(r, me)).length : 0,
     };
   } },
 
@@ -648,7 +668,6 @@ const ACTIONS = {
   homeTodo: { run: me => {
     const all = rows_('changes'), today = todayJst_();
     const approver = hasRole_(me, 'approver') || hasRole_(me, 'sysadmin');
-    const latest = r => [r.createdAt, r.offeredAt, r.partnerAt, r.requesterAt].filter(Boolean).sort().pop() || r.createdAt;
     const item = (r, since, as) => ({ id: r.id, kind: r.kind, kindText: CHANGE_KINDS[r.kind] || r.kind, summary: hideCause_(r.summary, me), requester: r.requester, partner: r.partner,
       status: r.status, statusText: CHANGE_STATUS[r.status] || r.status, since: since, days: daysSinceJst_(since, today), as: as });
     const wantLive = r => r.status !== 'recruiting' || (JSON.parse(r.want || '{}').date || '') >= today;   // 日が過ぎた募集は出さない
@@ -656,7 +675,7 @@ const ACTIONS = {
     all.forEach(r => {
       if (r.status === 'wait_partner' && r.partner === me.name) todo.push(item(r, r.createdAt, 'partner'));
       else if (r.status === 'wait_requester' && r.requester === me.name) todo.push(item(r, r.offeredAt || r.createdAt, 'requester'));
-      else if (approver && r.status === 'wait_approver' && r.requester !== me.name && r.partner !== me.name) todo.push(item(r, latest(r), 'approver'));
+      else if (approver && canApproveRow_(r, me)) todo.push(item(r, waitSince_(r), 'approver'));
     });
     const mine = all.filter(r => r.requester === me.name && PENDING_STATUS.indexOf(r.status) >= 0 && r.status !== 'wait_requester' && wantLive(r))
       .map(r => item(r, r.createdAt, 'mine'));
@@ -827,6 +846,72 @@ const ACTIONS = {
     const ids = Array.isArray(p.ids) ? p.ids.map(String) : null;   // 指定がなければ全部
     rows_('notices').filter(n => n.to === me.name && n.read !== '1' && (!ids || ids.indexOf(n.id) >= 0))
       .forEach(n => { n.read = '1'; writeRow_('notices', n); });
+    return true;
+  }) },
+
+  // ---- 承認者へのメール通知 ----
+  mailGet: { run: me => {
+    const admin = hasRole_(me, 'sysadmin'), approver = hasRole_(me, 'approver');
+    if (!admin && !approver) throw new Error('この操作をする権限がありません。');
+    const cfg = mailCfg_(), st = docGet_('mailState') || {};
+    const out = { approver: approver, email: me.email || '', mailOn: me.mailOn === '1',
+      cfg: { on: cfg.on, times: cfg.times, days: cfg.days, skipHoliday: cfg.skipHoliday, minDays: cfg.minDays, instant: cfg.instant } };
+    if (admin) {
+      let ready = false;
+      try { ready = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'mailTick'); } catch (e) { /* 許可がまだ */ }
+      out.admin = { ready: ready, url: cfg.url || appUrl_(), last: st.last || null, quota: mailQuota_(),
+        list: rows_('users').filter(u => u.active === '1' && hasRole_(u, 'approver')).map(u => ({ name: u.name, email: maskEmail_(u.email), on: u.mailOn === '1' })) };
+    }
+    return out;
+  } },
+
+  // 承認者本人: 自分のメールアドレスと、受け取るかどうか（アドレスを変えたら確認のメールを送り、送れたときだけ保存する）
+  mailMine: { role: 'approver', run: (me, p) => {
+    const email = String(p.email || '').trim(), on = !!p.on;
+    if (email && !/^[^\s@<>,;:]+@[^\s@<>,;:]+\.[^\s@<>,;:]+$/.test(email)) throw new Error('メールアドレスの形が正しくありません。');
+    if (on && !email) throw new Error('受け取るには、メールアドレスを入れてください。');
+    const sent = !!email && email !== me.email;
+    if (sent) {
+      mailWait_(me);
+      sendMail_(email, 'メールアドレスを登録しました', [me.name + 'さん', '', '承認待ちの通知を受け取るメールアドレスとして、このアドレスが登録されました。',
+        '心当たりがない場合は、このメールを消してください。']);
+    }
+    withLock_(() => {
+      const u = findUser_(me.id);
+      u.email = email; u.mailOn = on ? '1' : ''; u.updatedAt = new Date().toISOString();
+      writeRow_('users', u);
+    });
+    log_(me, 'メール通知の登録', (email ? 'アドレスあり' : 'アドレスなし') + '・' + (on ? '受け取る' : '受け取らない'));
+    return { sent: sent };
+  } },
+
+  // 承認者本人: 今の承認待ちを、自分に送ってみる
+  mailTest: { role: 'approver', run: me => {
+    if (!me.email) throw new Error('先にメールアドレスを保存してください。');
+    mailWait_(me);
+    const list = rows_('changes').filter(r => canApproveRow_(r, me));
+    const m = mailText_(me, list, mailCfg_());
+    sendMail_(me.email, '（確認用）' + m.subject, m.lines);
+    return { count: list.length };
+  } },
+
+  mailSave: { role: 'sysadmin', run: (me, p) => withLock_(() => {
+    const cfg = { on: !!p.on, instant: !!p.instant, skipHoliday: !!p.skipHoliday };
+    cfg.times = (Array.isArray(p.times) ? p.times : []).map(String).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).sort();
+    if (cfg.times.length > 3 || cfg.times.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw new Error('時刻は「08:00」のように、3つまで入れてください。');
+    cfg.days = [0, 1, 2, 3, 4, 5, 6].filter(d => (Array.isArray(p.days) ? p.days : []).map(Number).indexOf(d) >= 0);
+    cfg.minDays = Math.floor(Number(p.minDays));
+    if (!(cfg.minDays >= 0 && cfg.minDays <= 30)) throw new Error('日数は0〜30で入れてください。');
+    cfg.url = String(p.url || '').trim();
+    if (cfg.url && !/^https:\/\/script\.google\.com\/[^\s]+$/.test(cfg.url)) throw new Error('アプリのURLは、https:/' + '/script.google.com/ で始まるものを入れてください。');
+    if (cfg.on && !cfg.instant && !cfg.times.length) throw new Error('送る時刻を1つ以上選ぶか、「承認待ちになったとき」にチェックしてください。');
+    if (cfg.on && cfg.times.length && !cfg.days.length) throw new Error('送る曜日を1つ以上選んでください。');
+    docPut_('mail', cfg);
+    // 保存した時点より前の時刻・申請の分は送らない（設定を変えたとたんに送られないように）
+    const st = docGet_('mailState') || {}, n = nowJst_();
+    st.slot = n.date + ' ' + n.time; st.seen = new Date().toISOString();
+    docPut_('mailState', st);
+    log_(me, 'メール通知の設定', mailCfgText_(cfg));
     return true;
   }) },
 
@@ -2098,6 +2183,82 @@ function notifyApprovers_(r, text, actor) {
     .filter(u => hasRole_(u, 'sysadmin') || (u.name !== r.requester && u.name !== r.partner))
     .forEach(u => notify_(u.name, text, 'chgadm', r.id, actor));
 }
+// ---- 承認者へのメール通知 ----
+// この人が承認する申請か（自分が関わるものは承認できない）と、承認者の番になった日時
+function canApproveRow_(r, me) {
+  if (r.status !== 'wait_approver' || r.requester === me.name || r.partner === me.name) return false;
+  return hasRole_(me, 'sysadmin') || !(r.absence && (JSON.parse(r.absence).covers || []).some(c => c.name === me.name));
+}
+function waitSince_(r) { return [r.createdAt, r.offeredAt, r.partnerAt, r.requesterAt].filter(Boolean).sort().pop() || r.createdAt; }
+function nowJst_() { const t = new Date(Date.now() + 9 * 3600 * 1000).toISOString(); return { date: t.slice(0, 10), time: t.slice(11, 16) }; }
+function mailCfg_() { return Object.assign({ on: false, times: ['08:00'], days: [1, 2, 3, 4, 5], skipHoliday: true, minDays: 0, instant: false, url: '' }, docGet_('mail') || {}); }
+function mailCfgText_(c) {
+  if (!c.on) return '送らない';
+  return [c.times.length ? c.times.join('・') + '（' + c.days.map(d => '日月火水木金土'[d]).join('') + (c.skipHoliday ? '・祝日を除く' : '') + (c.minDays ? '・' + c.minDays + '日以上待っているとき' : '') + '）' : '',
+    c.instant ? '承認待ちになったとき' : ''].filter(Boolean).join('、');
+}
+function appUrl_() { try { const u = ScriptApp.getService().getUrl() || ''; return /\/exec$/.test(u) ? u : ''; } catch (e) { return ''; } }
+function mailQuota_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return null; } }
+function maskEmail_(m) { return m ? m.replace(/^(.).*(@.*)$/, '$1***$2') : ''; }
+// 確認のメールを続けて何通も送れないようにする
+function mailWait_(me) {
+  const c = CacheService.getScriptCache(), k = 'mail_' + me.id;
+  if (c.get(k)) throw new Error('続けては送れません。1分ほど待ってから、もう一度押してください。');
+  c.put(k, '1', 60);
+}
+function sendMail_(to, subject, lines) {
+  if (MailApp.getRemainingDailyQuota() < 1) throw new Error('今日送れるメールの数を使い切りました。明日もう一度試してください。');
+  MailApp.sendEmail({ to: to, subject: '【勤務管理アプリ】' + subject, name: '勤務管理アプリ',
+    body: lines.concat(['', '――――――――――', 'このメールは勤務管理アプリから自動で送っています。返信しても届きません。']).join('\n') });
+}
+// メールの文。人の名前（申請した人）・日付・理由は入れず、件数だけにする（メールは他人の目に触れることがあるため）
+function mailText_(u, list, cfg) {
+  const today = todayJst_(), by = {};
+  list.forEach(r => { const k = CHANGE_KINDS[r.kind] || r.kind; by[k] = (by[k] || 0) + 1; });
+  const max = list.reduce((m, r) => Math.max(m, daysSinceJst_(waitSince_(r), today)), 0);
+  const url = cfg.url || appUrl_();
+  return { subject: list.length ? '承認待ちが' + list.length + '件あります' : '承認待ちはありません',
+    lines: [u.name + 'さん', ''].concat(list.length
+      ? ['あなたの承認を待っている申請が ' + list.length + '件 あります' + (max ? '（いちばん長いもので ' + max + '日）' : '') + '。'].concat(Object.keys(by).map(k => '・' + k + '　' + by[k] + '件'))
+        .concat(['', 'ログインして「管理者の承認」で確認してください。'])
+      : ['あなたの承認を待っている申請は、今はありません。'])
+      .concat(url ? [url] : []).concat(['', '受け取るのをやめるときは、メニューの「メール通知の設定」で変えられます。']) };
+}
+// 5分ごとの自動実行で呼ばれる。送る時刻が来ていれば承認者に送る
+// （画面から呼ばれても、設定した時刻に1回しか送らないので害はない。名前が _ で終わると自動実行に登録できない）
+function mailTick() {
+  const cfg = mailCfg_();
+  if (!cfg.on) return;
+  const n = nowJst_(), min = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), today = n.date;
+  // 今日の、時刻が来ている枠のうち最後のもの（自動実行が遅れても2時間以内なら送る）
+  const due = cfg.times.filter(t => min(t) <= min(n.time) && min(n.time) - min(t) <= 120).pop() || '';
+  const okDay = cfg.days.indexOf(dowOf_(today)) >= 0 && !(cfg.skipHoliday && HOLIDAYS[today]);
+  const all = due || cfg.instant ? rows_('changes').filter(r => r.status === 'wait_approver') : [];
+  // 送る前に「送った」と記録する（二重に送らないように）
+  const job = withLock_(() => {
+    const st = docGet_('mailState') || {}, slot = today + ' ' + due, seen = st.seen || '';
+    const timed = !!due && okDay && !(st.slot && st.slot >= slot);
+    const fresh = cfg.instant ? all.filter(r => waitSince_(r) > seen) : [];
+    if (!timed && !fresh.length) return null;
+    if (timed) st.slot = slot;
+    const last = all.map(waitSince_).sort().pop() || '';
+    if (last > seen) st.seen = last;
+    docPut_('mailState', st);
+    return { timed: timed, fresh: fresh };
+  });
+  if (!job) return;
+  const sent = [], failed = [];
+  rows_('users').filter(u => u.active === '1' && hasRole_(u, 'approver') && u.email && u.mailOn === '1').forEach(u => {
+    const mine = all.filter(r => canApproveRow_(r, u));
+    const old = mine.filter(r => daysSinceJst_(waitSince_(r), today) >= cfg.minDays);
+    if (!(job.timed && old.length) && !job.fresh.some(r => canApproveRow_(r, u))) return;   // この人に知らせるものがない
+    const m = mailText_(u, mine, cfg);
+    try { sendMail_(u.email, m.subject, m.lines); sent.push(u.name); } catch (e) { failed.push(u.name); Logger.log(u.name + ': ' + e.message); }
+  });
+  withLock_(() => { const st = docGet_('mailState') || {}; st.last = { at: new Date().toISOString(), sent: sent, failed: failed }; docPut_('mailState', st); });
+  if (sent.length || failed.length) log_(null, 'メール通知', (sent.length ? '送信: ' + sent.join('・') : '') + (failed.length ? '　送れなかった: ' + failed.join('・') : ''));
+}
+
 // 画面に返す形（理由はシステム管理者・承認者・申請者本人にだけ見せる）
 function publicChange_(r, me) {
   // 募集への申し出の理由は、申し出た人が書いたもの

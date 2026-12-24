@@ -84,6 +84,22 @@
     }),
   };
   window.LockService = { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) };
+  // ---- Session・MailApp・ScriptApp ----
+  // 画面（google.script.run）から呼ばれている間は、だれが使っているかわからない（アクセス「全員」のアプリと同じ）
+  let fromPage = false;
+  window.Session = { getActiveUser: () => ({ getEmail: () => (fromPage ? '' : 'owner@example.com') }), getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) };
+  // 送ったことにして localStorage に残す（window.__mails() で見る）。宛先に fail が入っていると失敗する
+  window.MailApp = {
+    getRemainingDailyQuota: () => 100 - load('mails', []).length,
+    sendEmail: m => { if (/fail/.test(m.to)) throw new Error('Invalid email'); const a = load('mails', []); a.push(m); save('mails', a); },
+  };
+  window.__mails = () => load('mails', []);
+  window.ScriptApp = {
+    getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/DEV/exec' }),
+    getProjectTriggers: () => load('triggers', []).map(f => ({ getHandlerFunction: () => f })),
+    deleteTrigger: t => save('triggers', load('triggers', []).filter(f => f !== t.getHandlerFunction())),
+    newTrigger: f => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => save('triggers', load('triggers', []).concat([f])) }) }) }),
+  };
   window.Logger = { log: (...a) => console.log('[Logger]', ...a) };
 
   // ---- Utilities（SHA-256 は同期で計算）----
@@ -148,7 +164,8 @@
             const fn = String(prop).endsWith('_') ? null : (window.__gas || {})[prop];
             if (typeof fn !== 'function') throw new Error('Script function not found: ' + String(prop));
             checkKeys(args);
-            const res = fn(...JSON.parse(JSON.stringify(args)));
+            fromPage = true;
+            let res; try { res = fn(...JSON.parse(JSON.stringify(args))); } finally { fromPage = false; }
             checkKeys(res);
             if (ok) ok(res === undefined ? undefined : JSON.parse(JSON.stringify(res)));
           } catch (e) { if (ng) ng(e); else console.error(e); }

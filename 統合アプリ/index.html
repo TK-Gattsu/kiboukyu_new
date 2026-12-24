@@ -25,7 +25,7 @@ main { max-width: 1000px; margin: 0 auto; padding: 16px; }
 .btn-gray { background: #777; } .btn-green { background: var(--green); } .btn-red { background: var(--red); } .btn-orange { background: var(--orange); }
 .btn-sm { padding: 4px 10px; font-size: 12px; }
 label.f { display: block; font-size: 12px; color: #444; margin: 10px 0 3px; font-weight: bold; }
-input[type=text], input[type=password], input[type=number], textarea, select {
+input[type=text], input[type=password], input[type=number], input[type=email], input[type=url], textarea, select {
   width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 15px; font-family: inherit;
 }
 textarea { min-height: 120px; font-size: 13px; line-height: 1.6; }
@@ -302,6 +302,48 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <tbody id="log-list"></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <!-- メール通知の設定（承認者・システム管理者） -->
+  <section id="v-mail" style="display:none;">
+    <button class="back" onclick="show('home')">← メニューに戻る</button>
+    <div class="card" id="ml-mine-card" style="display:none;">
+      <h2>あなたの受け取り<span class="lim">あなただけに表示</span></h2>
+      <p class="hint">承認待ちの申請があるときに、メールで知らせます。メールには件数だけを書き、申請した人の名前や理由は書きません。</p>
+      <label class="f" for="ml-email">メールアドレス</label>
+      <input type="email" id="ml-email" maxlength="120" autocomplete="email" placeholder="例：name@example.com">
+      <p style="margin:8px 0;"><label style="font-size:14px;"><input type="checkbox" id="ml-on"> 承認待ちのメールを受け取る</label></p>
+      <div class="toolbar">
+        <button class="btn btn-green" onclick="saveMailMine()">保存</button>
+        <button class="btn btn-gray" id="ml-test" onclick="testMail()">今の承認待ちを自分に送ってみる</button>
+      </div>
+      <p class="hint" id="ml-when"></p>
+      <p class="hint">アドレスを新しくしたときは、確認のメールが届きます。届かないときは、迷惑メールの中と、アドレスの間違いを確かめてください。アドレスは、システム管理者の画面には「n***@example.com」のように一部だけ表示されます（データを保存しているスプレッドシートを開ける人には、全体が見えます）。</p>
+    </div>
+    <div class="card" id="ml-admin-card" style="display:none;">
+      <h2>送るタイミング<span class="lim">システム管理者だけに表示</span></h2>
+      <div id="ml-ready"></div>
+      <p style="margin:8px 0;"><label style="font-size:15px; font-weight:bold;"><input type="checkbox" id="mc-on"> 承認者にメールで知らせる</label></p>
+      <div id="mc-body">
+        <h3 class="st">決まった時刻にまとめて送る</h3>
+        <div class="form-row" id="mc-times"></div>
+        <label class="f">曜日</label>
+        <div id="mc-days" style="display:flex; gap:12px; flex-wrap:wrap; font-size:14px;"></div>
+        <p style="margin:8px 0;"><label style="font-size:14px;"><input type="checkbox" id="mc-hol"> 祝日は送らない</label></p>
+        <label class="f" for="mc-min">送る条件</label>
+        <select id="mc-min" style="width:auto;"></select>
+        <p class="hint">その時刻に承認待ちがない人には送りません。実際に届くのは、選んだ時刻から5分ほどあとになることがあります。</p>
+        <h3 class="st">承認待ちになったときに送る</h3>
+        <p style="margin:4px 0;"><label style="font-size:14px;"><input type="checkbox" id="mc-inst"> 新しく承認待ちになったら、5分ほどのうちに送る</label></p>
+        <p class="hint">夜間や休日でも、申請があれば送ります（上の曜日・祝日・条件は、決まった時刻のメールだけに効きます）。</p>
+      </div>
+      <label class="f" for="mc-url">メールに書くアプリのURL</label>
+      <input type="url" id="mc-url" maxlength="300">
+      <div class="toolbar" style="margin-top:10px;"><button class="btn btn-green" onclick="saveMailCfg()">設定を保存</button></div>
+      <p class="hint" id="ml-last"></p>
+      <h3 class="st">承認者の登録状況</h3>
+      <div id="ml-list"></div>
     </div>
   </section>
 
@@ -657,6 +699,13 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>「すべて」に切り替えると、承認済み・却下・取り下げを含む全部の申請を見られます。</li>
         </ol>
       </details>
+      <details><summary>承認待ちをメールで受け取る</summary>
+        <ul>
+          <li>メニューの「<b>メール通知の設定</b>」で、自分のメールアドレスを入れ、「承認待ちのメールを受け取る」にチェックして「<b>保存</b>」を押します。確認のメールが届いたら完了です。</li>
+          <li>自分が承認する申請が残っているときに、件数だけをメールで知らせます。申請した人の名前や理由は書かないので、ログインして「管理者の承認」で確認してください。</li>
+          <li>送る時刻や曜日は、システム管理者が決めます（同じ画面に出ます）。やめるときは、チェックを外して保存します。</li>
+        </ul>
+      </details>
       <details><summary>勤務表（全員）をExcelでダウンロードする</summary>
         <ul>
           <li>「<b>勤務表を見る</b>」で「全員」を押すと、右上に「<b>Excelでダウンロード（全員）</b>」が出ます（承認者・システム管理者だけ）。画面と同じ書式（色・枠・振休の出勤日など）で保存できます。</li>
@@ -733,6 +782,16 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
         <ul>
           <li>システム管理者は、自分が関わる申請も承認できます。「管理者の承認」では、受け手の代わりに承認すること（「受け手の代わりに承認」）もできます。</li>
           <li>承認済みの申請は、「管理者の承認」の「すべて」から「承認後の取り消しを申請」で、本人に代わって取り消しを申請できます（本人にお知らせが届きます）。</li>
+        </ul>
+      </details>
+      <details><summary>承認者へのメール通知のタイミング</summary>
+        <ul>
+          <li>メニューの「<b>メール通知の設定</b>」の「送るタイミング」で決めます。「承認者にメールで知らせる」にチェックし、次のどちらか（両方も可）を選んで「<b>設定を保存</b>」を押します。</li>
+          <li><b>決まった時刻にまとめて送る</b>：時刻（3つまで）、曜日、祝日に送るか、何日以上待っている申請があるときに送るかを選べます。</li>
+          <li><b>承認待ちになったときに送る</b>：申請のたびに5分ほどのうちに送ります（夜間・休日も）。</li>
+          <li>送るのは「承認者」の権限があり、本人がアドレスを登録して「受け取る」にした人だけです。登録状況と、最後に送った結果も同じ画面で見られます。</li>
+          <li>「自動で送る準備がまだです」と出るときは、スクリプトエディタで「メール通知の準備」を1回実行します。</li>
+          <li>1日に送れる数には上限があります（無料のGoogleアカウントで約100通）。</li>
         </ul>
       </details>
       <details><summary>操作記録・困ったとき</summary>
@@ -831,6 +890,7 @@ const BUSY_LABEL = {
   reqSave: '申請しています', reqCancel: '取り消しています', reqImport: '勤務表に取り込んでいます',
   chgPreview: '内容を確かめています', chgCreate: '申請しています', chgDecide: '処理しています', chgWithdraw: '取り下げています',
   chgOfferPreview: '内容を確かめています', chgOffer: '申し出ています', chgOfferCancel: '申し出を取り消しています',
+  mailMine: '保存しています', mailTest: 'メールを送っています', mailSave: '保存しています',
   saveUser: '保存しています', deleteUser: '削除しています', resetPassword: '再発行しています',
   bulkAddUsers: 'スタッフを登録しています', rosterAddUsers: 'スタッフを登録しています',
   wfSave: '保存しています', periodSave: '保存しています', hourlySave: '保存しています',
@@ -901,7 +961,7 @@ const isApprover = () => ME && (ME.roles.indexOf('approver') >= 0 || isAdmin());
 /* ============================================================
    画面の切り替え
    ============================================================ */
-const VIEWS = ['login', 'password', 'home', 'users', 'log', 'req', 'wf', 'reqadmin', 'kinmu', 'schedule', 'chg', 'chgme', 'chgadm', 'stats', 'mystats', 'help'];
+const VIEWS = ['login', 'password', 'home', 'users', 'log', 'req', 'wf', 'reqadmin', 'kinmu', 'schedule', 'chg', 'chgme', 'chgadm', 'stats', 'mystats', 'help', 'mail'];
 let CUR_VIEW = null;
 function show(v) {
   if (CUR_VIEW === 'kinmu' && v !== 'kinmu') kinmuFlush();   // 作成画面を離れるときは保存を急がせる
@@ -926,6 +986,7 @@ function show(v) {
   if (v === 'chgadm') loadChgAdm();
   if (v === 'stats') loadStats();
   if (v === 'mystats') loadMyStats();
+  if (v === 'mail') loadMail();
   if (v === 'help') renderHelp();
   if (v === 'password') {
     for (const id of ['pw-cur', 'pw-new', 'pw-new2']) document.getElementById(id).value = '';
@@ -1010,6 +1071,7 @@ function renderMenu() {
   ];
   if (isApprover()) items.push({ title: '管理者の承認', desc: '勤務変更・追加を管理者として承認します。条件から外れる申請の理由も確認できます。', go: 'chgadm', lim: LIM_AP, key: 'approvals' });
   if (isApprover()) items.push({ title: '実績の集計・分析', desc: '月別・年度の全体の集計、個人別の回数、確定版と実績の違い、勤務変更・時間休の分析。Excelにも書き出せます。', go: 'stats', lim: LIM_AP });
+  if (isApprover()) items.push({ title: 'メール通知の設定', desc: '承認待ちの申請があることを、承認者にメールで知らせます。' + (isAdmin() ? '送る時刻・曜日などを決めます。' : 'メールアドレスと、受け取るかどうかを決めます。'), go: 'mail', lim: LIM_AP });
   if (isAdmin()) {
     items.push({ title: '期間・流れ・受付の設定', desc: '期間、作成の流れ（希望休が先／当番が先）、申請の受付開始・締め切り、時間休の設定、勤務表作成アプリとの受け渡し。', go: 'wf', lim: LIM_AD });
     items.push({ title: '申請の一覧・取り込み', desc: '全員の申請を日ごとに確認し、代わりに入力したり、勤務表に取り込んだりします。', go: 'reqadmin', lim: LIM_AD });
@@ -1100,6 +1162,64 @@ async function loadNotices() {
     const mo = document.getElementById('ntc-more');
     if (mo) mo.onclick = () => { NTC_ALL = !NTC_ALL; loadNotices(); };
   } catch (e) { el.innerHTML = ''; }
+}
+
+/* ============================================================
+   メール通知の設定（承認者は自分の受け取り、システム管理者は送るタイミング）
+   ============================================================ */
+let ML = null;
+function mailWhenText(c) {
+  if (!c.on) return '今は、メール通知を送らない設定です（システム管理者が決めます）。';
+  const t = [];
+  if (c.times.length) t.push((c.days.length === 7 ? '毎日' : c.days.map(d => YOBI[d]).join('・') + '曜日') + (c.skipHoliday ? '（祝日を除く）' : '') + 'の ' + c.times.join('・') + ' ごろ' + (c.minDays ? '（' + c.minDays + '日以上待っている申請があるとき）' : ''));
+  if (c.instant) t.push('新しく承認待ちになったとき');
+  return '送るタイミング：' + t.join('、') + '。承認待ちがなければ送りません。';
+}
+async function loadMail() {
+  try { ML = await call('mailGet'); } catch (e) { alert(e.message); return; }
+  const $ = id => document.getElementById(id), c = ML.cfg, A = ML.admin;
+  $('ml-mine-card').style.display = ML.approver ? '' : 'none';
+  $('ml-admin-card').style.display = A ? '' : 'none';
+  $('ml-email').value = ML.email; $('ml-on').checked = ML.mailOn;
+  $('ml-test').disabled = !ML.email;
+  $('ml-when').textContent = mailWhenText(c);
+  if (!A) return;
+  $('ml-ready').innerHTML = A.ready ? '' : '<p class="notice">⚠ 自動で送る準備がまだです。スクリプトエディタで「<b>メール通知の準備</b>」を1回実行してください（それまで、決まった時刻のメールは送られません）。</p>';
+  $('mc-on').checked = c.on; $('mc-hol').checked = c.skipHoliday; $('mc-inst').checked = c.instant;
+  const opts = []; for (let m = 5 * 60; m <= 22 * 60; m += 30) opts.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+  $('mc-times').innerHTML = [0, 1, 2].map(i => '<div style="min-width:110px;"><label class="f">時刻' + (i + 1) + '</label><select class="mc-time"><option value="">なし</option>' +
+    opts.map(t => '<option' + (c.times[i] === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></div>').join('');
+  $('mc-days').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => '<label><input type="checkbox" class="mc-day" value="' + d + '"' + (c.days.indexOf(d) >= 0 ? ' checked' : '') + '> ' + YOBI[d] + '</label>').join('');
+  $('mc-min').innerHTML = [0, 1, 2, 3, 5, 7].map(n => '<option value="' + n + '"' + (n === c.minDays ? ' selected' : '') + '>' + (n ? n + '日以上待っている申請があるとき' : '承認待ちが1件でもあるとき') + '</option>').join('');
+  $('mc-url').value = A.url;
+  const sync = () => { $('mc-body').style.opacity = $('mc-on').checked ? '' : '.5'; };
+  $('mc-on').onchange = sync; sync();
+  $('ml-last').textContent = (A.last ? '最後に送ったとき：' + fmtDateTime(A.last.at) + '　' + (A.last.sent.length ? '送信 ' + A.last.sent.join('・') : '送信なし') + (A.last.failed.length ? '　⚠ 送れなかった ' + A.last.failed.join('・') : '') : 'まだ送っていません。') +
+    (A.quota === null ? '' : '　今日あと' + A.quota + '通まで送れます。');
+  $('ml-list').innerHTML = A.list.length ? '<table class="st"><tr><th class="l">承認者</th><th class="l">メールアドレス</th><th class="l">受け取り</th></tr>' + A.list.map(u =>
+    '<tr><td class="l">' + esc(u.name) + '</td><td class="l">' + (u.email ? esc(u.email) : '<span class="hint">未登録</span>') + '</td><td class="l">' + (u.on ? '受け取る' : '<b style="color:var(--orange);">受け取らない</b>') + '</td></tr>').join('') +
+    '</table><p class="hint">アドレスは、承認者本人が「メール通知の設定」で登録します。「承認者」の権限がある人にだけ送ります（システム管理者だけの人には送りません）。</p>'
+    : '<p class="hint">「承認者」の権限がある人がいません。「スタッフ・権限の管理」で指名してください。</p>';
+}
+async function saveMailMine() {
+  try {
+    const r = await call('mailMine', { email: document.getElementById('ml-email').value, on: document.getElementById('ml-on').checked });
+    alert('保存しました。' + (r.sent ? '確認のメールを送りました。届いているか確かめてください。' : ''));
+    loadMail();
+  } catch (e) { alert(e.message); }
+}
+async function testMail() {
+  if (document.getElementById('ml-email').value.trim() !== ML.email) { alert('アドレスを変えたときは、先に「保存」を押してください。'); return; }
+  try { const r = await call('mailTest'); alert('送りました（今の承認待ち ' + r.count + '件）。届いているか確かめてください。'); } catch (e) { alert(e.message); }
+}
+async function saveMailCfg() {
+  const v = id => document.getElementById(id), pick = q => Array.from(document.querySelectorAll(q));
+  try {
+    await call('mailSave', { on: v('mc-on').checked, instant: v('mc-inst').checked, skipHoliday: v('mc-hol').checked, minDays: Number(v('mc-min').value), url: v('mc-url').value,
+      times: pick('.mc-time').map(x => x.value).filter(Boolean), days: pick('.mc-day').filter(x => x.checked).map(x => Number(x.value)) });
+    alert('メール通知の設定を保存しました。');
+    loadMail();
+  } catch (e) { alert(e.message); }
 }
 
 /* ============================================================
@@ -2933,7 +3053,7 @@ function resetViews() {
   ['pk-body', 'pw-list'].forEach(id => { document.getElementById(id).innerHTML = ''; });
   ['pick-modal', 'pw-modal', 'user-modal', 'bulk-modal'].forEach(closeModal);
   CHG_SV = null; SV_CACHE = {}; SC_LABEL = ''; CG_LABEL = ''; CGG.month = null; CGG.cells = null; CGG.all = false;
-  USERS = []; RV = null; AV = null; _eff = null; WF = null; SV = null; CG = null; CG_KIND = null; CG_PAYLOAD = null; CA_LIST = []; PICK = null;
+  USERS = []; ML = null; RV = null; AV = null; _eff = null; WF = null; SV = null; CG = null; CG_KIND = null; CG_PAYLOAD = null; CA_LIST = []; PICK = null;
   RQ_MONTH = null; RA_MONTH = null; SC_MONTH = null; SC_MODE = 'me'; CA_FILTER = 'wait'; NTC_ALL = false; ST = null; ST_TAB = 'overview'; ST_SORT = null; MS = null;
 }
 
