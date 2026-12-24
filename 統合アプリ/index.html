@@ -654,7 +654,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
         <ul>
           <li>「<b>勤務表を見る</b>」で「全員」を押すと、右上に「<b>Excelでダウンロード（全員）</b>」が出ます（承認者・システム管理者だけ）。画面と同じ書式（色・枠・振休の出勤日など）で保存できます。</li>
           <li>期間の全部の月が、月ごとに1シートずつ入ります。A4横で印刷できる設定です。</li>
-          <li>事務連絡・祝日・長期休暇の内容は、マスのメモに入ります。急な休みの理由は入りません。</li>
+          <li>事務連絡・祝日・長期休暇の内容と、急な休みの理由（本人の病気・けが など）は、マスのメモに入ります。理由が入っているので、ファイルをスタッフに配らないでください。</li>
         </ul>
       </details>
       <details><summary>実績の集計・分析</summary>
@@ -2877,7 +2877,7 @@ async function exportScheduleXlsx() {
             const red = { name: FONT, size: font.size, bold: true, color: { argb: 'FFA61E4D' } };
             x.value = { richText: isHourlyC(mk) ? [{ text: '有', font: font }, { text: '急', font: red }, { text: '\n' + mk.slice(1), font: font }]
               : mk ? [{ text: mk + '\n', font: font }, { text: '急', font: red }] : [{ text: '急', font: red }] };
-            x.border = SUD; framed.push([r - 1, j + 2, SUD.top]); x.note = suddenText(mk) + '（急な休み）';   // 理由は、ファイルが人に渡ることがあるので入れない
+            x.border = SUD; framed.push([r - 1, j + 2, SUD.top]); x.note = suddenText(mk) + '（急な休み・' + sd.cause + '）';   // ダウンロードは承認者・システム管理者だけなので、理由も入れる
           } else {
             x.value = cellText(mk); x.font = font;
             if (ch) { x.border = CHG; framed.push([r - 1, j + 2, CHG.top]); x.note = markText(mk) + '（確定後に変更）'; }
@@ -2898,7 +2898,7 @@ async function exportScheduleXlsx() {
     // 表の下に見かた
     r++;
     const lg = ws.getCell(r, 1);
-    lg.value = 'オレンジの枠：確定後の勤務変更で変わったマス／赤い枠：急な休み（「有・急」のように休みの記号と「急」。土日祝の当番を休んだ日は「急」だけ）／振休の下の日付：何日の出勤分の振休か／事務連絡・祝日・長期休暇の内容は、マスのメモに入っています。';
+    lg.value = 'オレンジの枠：確定後の勤務変更で変わったマス／赤い枠：急な休み（「有・急」のように休みの記号と「急」。土日祝の当番を休んだ日は「急」だけ）／振休の下の日付：何日の出勤分の振休か／事務連絡・祝日・長期休暇の内容と急な休みの理由は、マスのメモに入っています。';
     lg.font = { name: FONT, size: 9, color: { argb: 'FF777777' } }; lg.alignment = { wrapText: true, vertical: 'top' };
     ws.mergeCells(r, 1, r, n + 1); ws.getRow(r).height = 28;
   });
