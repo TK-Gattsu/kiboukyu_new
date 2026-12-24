@@ -426,6 +426,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <div id="sc-head"></div>
       <div class="toolbar" style="margin-top:8px;">
         <span class="seg"><button id="sc-mode-me" onclick="setScMode('me')">自分の勤務</button><button id="sc-mode-all" onclick="setScMode('all')">全員</button></span>
+        <button class="btn btn-gray btn-sm" id="sc-xlsx" style="display:none; margin-left:auto;" onclick="exportScheduleXlsx()">Excelでダウンロード（全員）</button>
       </div>
       <div class="tabs" id="sc-tabs"></div>
       <div id="sc-body"></div>
@@ -572,6 +573,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <details><summary>勤務表を見る</summary>
         <ul>
           <li>メニューの「<b>勤務表を見る</b>」で、確定して配布された勤務表を見られます。「自分の勤務」はカレンダー、「全員」は一覧表です。</li>
+          <li>「全員」を表示しているとき、右上の「<b>Excelでダウンロード（全員）</b>」で、画面と同じ書式（色・枠・振休の出勤日など）のExcelを保存できます。期間の全部の月が、月ごとに1シートずつ入ります。事務連絡・祝日・長期休暇の内容はマスのメモに入ります。</li>
           <li>確定後の勤務変更で変わったマスには、オレンジの枠（自分の勤務では「変更あり」）が付きます。</li>
           <li>次の期間の勤務表が配られると、上に「今の勤務表」「次の勤務表」の切り替えが出ます。「仮」と書かれているのは、希望休の受付中の仮の勤務表です（日直・夜勤・振休は決まっていて、交代などの勤務変更もできます）。</li>
           <li>時間休は「有12-17」（12時から17時まで休み）のように表示されます。</li>
@@ -1808,6 +1810,7 @@ function renderSchedule() {
   const head = document.getElementById('sc-head'), body = document.getElementById('sc-body');
   document.getElementById('sc-mode-me').className = SC_MODE === 'me' ? 'on' : '';
   document.getElementById('sc-mode-all').className = SC_MODE === 'all' ? 'on' : '';
+  document.getElementById('sc-xlsx').style.display = SV.confirmed && SC_MODE === 'all' ? '' : 'none';
   if (!SV.confirmed) {
     head.innerHTML = '<p class="notice">まだ確定・配布された勤務表はありません。</p>';
     body.innerHTML = ''; document.getElementById('sc-tabs').innerHTML = '';
@@ -1863,7 +1866,7 @@ function renderSchedule() {
       }).join('') + '</tr>';
     });
   });
-  h += '</tbody></table></div><p class="hint">オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、「有・急」のように休みの記号と「急」が出ます（土日祝の当番を休んだ日は「急」だけ）。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
+  h += '</tbody></table></div><p class="hint">右上の「Excelでダウンロード（全員）」で、この表を同じ書式のExcel（月ごとに1シート、A4横で印刷できる設定）で保存できます。オレンジの枠は、確定後の勤務変更で変わったマスです。赤い枠は急な休み（病欠など）で、「有・急」のように休みの記号と「急」が出ます（土日祝の当番を休んだ日は「急」だけ）。振休の下の小さな日付は、何日の出勤分の振休かです。事務連絡の「●」は、マスにカーソルを合わせると内容が出ます（スマホは「自分の勤務」で確認できます）。</p>';
   h += furiAllHtml(SV);
   body.innerHTML = h;
 }
@@ -2769,6 +2772,133 @@ async function exportStats() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   a.download = '実績集計_' + (ST.scope === 'all' ? 'すべて' : ST.scope.replace(/^fy:/, '').replace(/^label:/, '')) + (ST.scope.indexOf('fy:') === 0 ? '年度' : '') + '.xlsx';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ============================================================
+   勤務表（全員）をExcelで書き出す（画面の「全員」の表と同じ書式。月ごとに1シート）
+   書式（色・枠・2段の表示）を付けるため、ExcelJS をその時だけ読み込む
+   ============================================================ */
+function loadExcelJs() {
+  if (window.ExcelJS) return Promise.resolve();
+  return new Promise((ok, ng) => {
+    const sc = document.createElement('script');
+    sc.src = 'https:\/\/cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    sc.onload = () => ok(); sc.onerror = () => ng(new Error('Excelの部品を読み込めませんでした。ネット接続を確認してください。'));
+    document.head.appendChild(sc);
+  });
+}
+async function exportScheduleXlsx() {
+  if (!SV || !SV.confirmed) { alert('勤務表がありません。'); return; }
+  try { await loadExcelJs(); } catch (e) { alert(e.message); return; }
+  const c = SV.confirmed, wb = new ExcelJS.Workbook();
+  const FONT = '游ゴシック';
+  const argb = h => 'FF' + h.replace('#', '').toUpperCase();
+  const fill = h => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: argb(h) } });
+  const line = (h, st) => { const x = { style: st || 'thin', color: { argb: argb(h) } }; return { top: x, left: x, bottom: x, right: x }; };
+  const GRID = line('#BBBBBB'), CHG = line('#BF5B00', 'medium'), SUD = line('#A61E4D', 'medium');
+  const center = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  // マスの文字（画面の gridHtml と同じ。2段のものは改行）
+  const cellText = mk => {
+    if (isHourlyC(mk)) return '有\n' + mk.slice(1);
+    const i = mk ? mk.indexOf('振') : -1;
+    if (i > 0 && mk.indexOf('/') > 0) return mk.slice(i) + '\n' + mk.slice(0, i);
+    return gridMark(mk);
+  };
+  monthKeys(SV.dates).forEach(k => {
+    const days = SV.dates.filter(d => d.date.slice(0, 7) === k), n = days.length;
+    const ws = wb.addWorksheet(Number(k.slice(5)) + '月', {
+      views: [{ state: 'frozen', xSplit: 1, ySplit: 2 }],
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+        margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }, printTitlesRow: '1:2' },
+    });
+    const names = [].concat.apply([], c.teams.map(x => x[1]));
+    const longest = d => Math.max.apply(null, [0].concat(names.map(nm => { const mk = (c.data[nm] || {})[d.date] || ''; return isHourlyC(mk) ? mk.length - 1 : 0; })));
+    ws.columns = [{ width: 11 }].concat(days.map(d => ({ width: Math.max(5.4, longest(d) + 1.5) })));
+    // 1行目: 表題
+    const t = ws.getCell(1, 1);
+    t.value = '勤務表　' + Number(k.slice(0, 4)) + '年' + Number(k.slice(5)) + '月　（' + c.label + '　第' + c.rev + '版' + (c.provisional ? '（仮）' : '') +
+      '　' + fmtDateTime(c.confirmedAt) + (c.provisional ? ' 仮の確定' : ' 確定') + '）';
+    t.font = { name: FONT, bold: true, size: 12 };
+    ws.mergeCells(1, 1, 1, n + 1);
+    ws.getRow(1).height = 20;
+    // 2行目: 日付と曜日（土日祝は薄い赤、祝日名はメモ）
+    const hr = ws.getRow(2); hr.height = 26;
+    const h0 = hr.getCell(1); h0.value = '日付'; h0.font = { name: FONT, bold: true, size: 10 }; h0.fill = fill('#F5F5F5'); h0.border = GRID; h0.alignment = { vertical: 'middle', horizontal: 'left' };
+    days.forEach((d, j) => {
+      const x = hr.getCell(j + 2);
+      x.value = Number(d.date.slice(8)) + '\n' + YOBI[d.dow];
+      x.font = { name: FONT, bold: true, size: 9, color: { argb: 'FF222222' } };
+      x.fill = fill(d.rest ? '#FFF4F4' : '#F5F5F5'); x.border = GRID; x.alignment = center;
+      if (d.holiday) x.note = d.holiday;
+    });
+    let r = 3;
+    const teamRows = [];   // チーム名の行（横に結合しているので、辺をそろえる対象にしない）
+    const framed = [];   // 太い枠のマス（あとで、となりのマスの同じ辺にも同じ線を入れる）
+    const plainRow = (label, val, note) => {
+      const row = ws.getRow(r++); row.height = 16;
+      const a = row.getCell(1); a.value = label; a.font = { name: FONT, bold: true, size: 9 }; a.border = GRID; a.alignment = { vertical: 'middle' };
+      days.forEach((d, j) => {
+        const x = row.getCell(j + 2); x.value = val(d); x.font = { name: FONT, size: 9 }; x.border = GRID; x.alignment = center;
+        if (d.rest) x.fill = fill('#FFF4F4');
+        const nt = note && note(d); if (nt) x.note = nt;
+      });
+    };
+    plainRow('班', d => (c.dutyTeam[d.date] || '').slice(0, 1));
+    plainRow('事務連絡', d => c.jimu[d.date] ? '●' : '', d => c.jimu[d.date] || '');
+    c.teams.forEach(tm => {
+      const tr = ws.getRow(r); tr.height = 15;
+      const a = tr.getCell(1); a.value = tm[0]; a.font = { name: FONT, bold: true, size: 9 }; a.fill = fill('#EEF2F6'); a.border = GRID;
+      ws.mergeCells(r, 1, r, n + 1);
+      teamRows.push(r);
+      r++;
+      tm[1].forEach(nm => {
+        const row = ws.getRow(r++); row.height = 26;
+        const a = row.getCell(1); a.value = nm; a.font = { name: FONT, bold: true, size: 10 }; a.border = GRID; a.alignment = { vertical: 'middle' };
+        if (nm === ME.name) a.fill = fill('#FFFBE6');
+        days.forEach((d, j) => {
+          const x = row.getCell(j + 2), lv = leaveOf(c, nm, d.date), mk = (c.data[nm] || {})[d.date] || '';
+          x.alignment = center; x.border = GRID;
+          if (lv) { x.value = lv.slice(0, 1); x.font = { name: FONT, size: 9, color: { argb: 'FF777777' } }; x.fill = fill('#E8E8E8'); x.note = lv; return; }
+          if (d.rest) x.fill = fill('#FFF4F4');
+          const st = markStyle(mk), ch = (SV.changed || {})[nm + '|' + d.date], sd = (SV.sudden || {})[nm + '|' + d.date];
+          const font = { name: FONT, size: 9, bold: !!st, color: { argb: st ? argb(st[1]) : 'FF222222' } };
+          const two = sd ? !!mk : cellText(mk).indexOf('\n') >= 0;
+          if (two) font.size = 8;
+          if (sd) {
+            // 急な休み: 記号の下（時間休は「有」の右）に赤い「急」
+            const red = { name: FONT, size: font.size, bold: true, color: { argb: 'FFA61E4D' } };
+            x.value = { richText: isHourlyC(mk) ? [{ text: '有', font: font }, { text: '急', font: red }, { text: '\n' + mk.slice(1), font: font }]
+              : mk ? [{ text: mk + '\n', font: font }, { text: '急', font: red }] : [{ text: '急', font: red }] };
+            x.border = SUD; framed.push([r - 1, j + 2, SUD.top]); x.note = suddenText(mk) + '（急な休み）';   // 理由は、ファイルが人に渡ることがあるので入れない
+          } else {
+            x.value = cellText(mk); x.font = font;
+            if (ch) { x.border = CHG; framed.push([r - 1, j + 2, CHG.top]); x.note = markText(mk) + '（確定後に変更）'; }
+          }
+        });
+      });
+    });
+    // となりのマスと重なる辺は、線が細いほうに負けないようにそろえる（となりも太い枠なら、そのまま）
+    const isFramed = (a, b) => framed.some(f => f[0] === a && f[1] === b);
+    framed.forEach(f => {
+      [[-1, 0, 'bottom'], [1, 0, 'top'], [0, -1, 'right'], [0, 1, 'left']].forEach(v => {
+        const a = f[0] + v[0], b = f[1] + v[1];
+        if (a >= r || b > n + 1 || teamRows.indexOf(a) >= 0 || isFramed(a, b)) return;
+        const x = ws.getCell(a, b);
+        x.border = Object.assign({}, x.border, { [v[2]]: f[2] });
+      });
+    });
+    // 表の下に見かた
+    r++;
+    const lg = ws.getCell(r, 1);
+    lg.value = 'オレンジの枠：確定後の勤務変更で変わったマス／赤い枠：急な休み（「有・急」のように休みの記号と「急」。土日祝の当番を休んだ日は「急」だけ）／振休の下の日付：何日の出勤分の振休か／事務連絡・祝日・長期休暇の内容は、マスのメモに入っています。';
+    lg.font = { name: FONT, size: 9, color: { argb: 'FF777777' } }; lg.alignment = { wrapText: true, vertical: 'top' };
+    ws.mergeCells(r, 1, r, n + 1); ws.getRow(r).height = 28;
+  });
+  const out = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = '勤務表_' + c.label + '_第' + c.rev + '版' + (c.provisional ? '（仮）' : '') + '.xlsx';
   document.body.appendChild(a); a.click(); a.remove();
 }
 
