@@ -89,7 +89,7 @@ table.list tr.inactive td { color: #AAA; }
 .cal .day.overday { border: 2px solid var(--red); }
 .pill.adjust { background: var(--orange-light); color: var(--orange); }
 .alert { background: var(--red-light); border: 1px solid #E8A39B; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.7; margin-top: 8px; }
-.menu .badge { display: inline-block; font-size: 11px; background: var(--red); color: white; border-radius: 10px; padding: 1px 8px; margin-left: 6px; font-weight: bold; }
+.menu .item span.badge { display: inline-block; font-size: 11px; background: var(--red); color: white; border-radius: 10px; padding: 1px 8px; margin-left: 6px; font-weight: bold; }
 .lim { display: inline-block; font-size: 11px; font-weight: bold; line-height: 1.5; color: #5B4A8A; background: #F0ECFA; border: 1px solid #C9BEE8; border-radius: 10px; padding: 0 8px; margin: 0 4px; vertical-align: middle; white-space: normal; }
 .lim::before { content: '\1F512'; margin-right: 3px; font-size: 10px; }
 .menu .item .lim { display: table; margin: 4px 0 0; }
@@ -600,7 +600,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
       <details open><summary>メニューとお知らせ</summary>
         <ul>
           <li>ログインすると、メニューの一番上に「<b>あなたの対応待ち</b>」（あなたが承認する・決める申請）と「<b>あなたの申請中</b>」（まだ終わっていない自分の申請）が、何日たったかと一緒に出ます（3日以上はオレンジ、7日以上は赤）。押すとその画面が開きます。</li>
-          <li>メニューの上に「<b>お知らせ</b>」が出ているときは、交代を頼まれた・申請が承認された・却下された、などの知らせです。押すとその画面が開きます。</li>
+          <li>メニューの上に「<b>お知らせ</b>」が出ているときは、交代を頼まれた・申請が承認された・却下された、などの知らせです。押すとその画面が開き、既読になります。承認の依頼や募集のお知らせは、だれかが承認した・取り下げた・日が過ぎたなどで終わると、押さなくても消えます。承認・却下などの結果は、押すか「すべて既読にする」まで残ります。既読のものは「<b>前のお知らせを見る</b>」で見られます（新しい順に30件まで）。</li>
           <li><span class="lim">○○だけに表示</span> の印は、そこが<b>限られた人だけに見えている</b>ことを表します（例：「承認者・システム管理者だけに表示」）。</li>
           <li>メニューに「承認待ち ○件」「⚠ 人数超過」などの赤い印が出たら、その画面を確認してください。</li>
         </ul>
@@ -1146,13 +1146,14 @@ async function loadNotices() {
   try {
     const n = await call('noticeList');
     if (!n.items.length) { el.innerHTML = ''; return; }
-    const list = NTC_ALL ? n.items : n.items.filter((x, i) => !x.read || i < 5);
+    const list = n.items.filter(x => NTC_ALL || !x.read), old = n.items.length - n.unread;   // ふだんは未読だけ
     el.innerHTML = '<div class="card" style="border-color:' + (n.unread ? 'var(--red)' : 'var(--border)') + ';"><div class="toolbar" style="margin:0;"><h2 style="margin:0;">お知らせ' +
       (n.unread ? '<span class="badge">未読 ' + n.unread + '件</span>' : '') + lim(LIM_ME) + '</h2><span style="margin-left:auto; display:flex; gap:6px;">' +
       (n.unread ? '<button class="btn btn-gray btn-sm" id="ntc-readall">すべて既読にする</button>' : '') +
-      (n.items.length > list.length || NTC_ALL ? '<button class="btn btn-gray btn-sm" id="ntc-more">' + (NTC_ALL ? '少なく表示' : 'もっと見る') + '</button>' : '') + '</span></div>' +
+      (old ? '<button class="btn btn-gray btn-sm" id="ntc-more">' + (NTC_ALL ? '前のお知らせを隠す' : '前のお知らせを見る') + '</button>' : '') + '</span></div>' +
+      (list.length ? '' : '<p class="hint" style="margin:6px 0 0;">新しいお知らせはありません。</p>') +
       '<ul class="ntc">' + list.map(x => '<li class="' + (x.read ? 'read' : 'unread') + '" data-id="' + esc(x.id) + '" data-link="' + esc(x.link) + '"><span class="at">' + esc(fmtDateTime(x.at)) + '</span><span>' + esc(x.text) + '</span></li>').join('') + '</ul>' +
-      '<p class="hint" style="margin:4px 0 0;">お知らせを押すと、その画面を開きます。</p></div>';
+      (list.length ? '<p class="hint" style="margin:4px 0 0;">お知らせを押すと、その画面を開いて既読になります。承認の依頼や募集は、終わると自動で消えます。</p>' : '') + '</div>';
     el.querySelectorAll('.ntc li').forEach(li => { li.onclick = async () => {
       try { if (li.classList.contains('unread')) await call('noticeRead', { ids: [li.dataset.id] }); } catch (e) {}
       if (li.dataset.link && VIEWS.indexOf(li.dataset.link) >= 0 && (li.dataset.link !== 'chgadm' || isApprover())) show(li.dataset.link); else loadNotices();

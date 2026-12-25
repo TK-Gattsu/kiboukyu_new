@@ -839,8 +839,15 @@ const ACTIONS = {
   // ---- お知らせ ----
   noticeList: { run: me => {
     const mine = rows_('notices').filter(n => n.to === me.name).reverse();
-    return { unread: mine.filter(n => n.read !== '1').length,
-      items: mine.slice(0, 30).map(n => ({ id: n.id, at: n.at, text: hideCause_(n.text, me), link: n.link, read: n.read === '1' })) };
+    // 「承認してください」などの頼みごとは、もう終わっていれば（ほかの人が承認した・取り下げたなど）既読と同じに扱う
+    const asks = mine.filter(n => n.read !== '1' && noticeAsk_(n));
+    if (asks.length) {
+      const by = {}; rows_('changes').forEach(r => { by[r.id] = r; });
+      asks.forEach(n => { if (!noticeLive_(n, by[n.changeId])) n.read = '1'; });   // シートには書かない（見せるときだけ）
+    }
+    const isNew = mine.filter(n => n.read !== '1'), old = mine.filter(n => n.read === '1').slice(0, 30);
+    return { unread: isNew.length,
+      items: isNew.concat(old).map(n => ({ id: n.id, at: n.at, text: hideCause_(n.text, me), link: n.link, read: n.read === '1' })) };
   } },
   noticeRead: { run: (me, p) => withLock_(() => {
     const ids = Array.isArray(p.ids) ? p.ids.map(String) : null;   // 指定がなければ全部
@@ -2176,6 +2183,20 @@ function notify_(to, text, link, changeId, actor) {
   if (!to || (actor && to === actor.name)) return;
   writeRow_('notices', { id: Utilities.getUuid().slice(0, 8), to: to, at: new Date().toISOString(), text: String(text).slice(0, 300),
     link: link || '', changeId: changeId || '', read: '' });
+}
+// お知らせのうち、受け取った人に何かを頼むもの（終わったら出さない）と、その申請がどの状態の間だけ出すか。
+// 前からあるお知らせにも効くように、文で見分ける（notify_ の文を変えたら、ここも直す）
+function noticeAsk_(n) {
+  if (n.link === 'chgadm') return 'wait_approver';
+  if (/^.+?さんから「[^」]*」の承認を頼まれました：/.test(n.text)) return 'wait_partner';
+  if (/^.+?さんが、勤務を代わってくれる人を募集しています：/.test(n.text)) return 'recruiting';
+  if (/^.+?さんが、募集していた勤務の交代を申し出ました。受けるか断るかを決めてください：/.test(n.text)) return 'wait_requester';
+  return '';
+}
+function noticeLive_(n, r) {
+  const ask = noticeAsk_(n);
+  if (!r || r.status !== ask) return false;
+  return ask !== 'recruiting' || (JSON.parse(r.want || '{}').date || '') >= todayJst_();   // 日が過ぎた募集は出さない
 }
 // 承認者（とシステム管理者）全員に知らせる（その申請に関わる人は承認できないので除く。ただしシステム管理者は除かない）
 function notifyApprovers_(r, text, actor) {
