@@ -174,6 +174,87 @@ table.st td.bad { color: var(--red); font-weight: bold; }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #555; margin-top: 2px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
 h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
+/* 今日の配置表（ホワイトボード） */
+#v-board { padding: 10px 14px 90px; }
+.bd-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.bd-bar h2 { font-size: 20px; margin: 0; color: var(--blue); }
+.bd-bar h2.rest { color: var(--red); }
+.bd-bar .sp { margin-left: auto; }
+.bd-bar input[type=date] { width: auto; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; font-family: inherit; }
+#bd-board { --fs: clamp(12px, 1.05vw, 26px); font-size: var(--fs); background: #1D55A5; border: .25em solid #1D55A5; border-radius: 6px; display: flex; flex-direction: column; gap: .3em; }
+.bd-row { display: flex; gap: .3em; align-items: stretch; }
+.bd-mid { display: grid; grid-template-columns: 46fr 54fr; gap: .3em; }
+.bd-l { display: flex; flex-direction: column; gap: .3em; min-width: 0; }
+.bd-l .bd-row.grow { flex: 1; }
+.bd-p { background: white; flex: 1; min-width: 0; min-height: 5.4em; padding: 0 .3em .4em 0; display: flex; flex-direction: column; gap: .4em; border-radius: 2px; }
+.bd-p .hd { display: flex; align-items: flex-start; gap: .4em; }
+.bd-lb { background: #FFE600; color: #222; font-weight: bold; padding: .15em .5em; line-height: 1.25; }
+.bd-lb small, .bd-w .lb small { display: block; font-size: .8em; font-weight: bold; color: #8E1B12; letter-spacing: .04em; }
+.bd-p.auto .bd-lb { background: #0B7A5B; color: white; }
+.bd-p.out .bd-lb { background: #5A6472; color: white; }
+.bd-ms { display: flex; flex-wrap: wrap; gap: .45em .5em; padding-left: .4em; align-items: flex-start; }
+.bd-ward { background: white; padding: 0 .4em .4em; border-radius: 2px; }
+.bd-ward > .bd-lb { display: inline-block; margin-left: -.4em; }
+.bd-wg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5em; margin-top: .5em; }
+.bd-w { display: flex; gap: .3em; min-height: 3.9em; align-items: flex-start; border-radius: 4px; padding: .15em; }
+.bd-w .lb { background: #E08A7E; font-weight: bold; padding: .25em .3em; text-align: center; min-width: 2.9em; line-height: 1.2; border-radius: 2px; flex-shrink: 0; }
+.bd-w .lb small { color: #4A0E08; }
+.bd-w .bd-ms { padding-left: 0; gap: .3em; min-width: 0; }
+.bd-w .vac { color: #9AA3AE; border: 1px dashed #B8C0CA; border-radius: 4px; font-size: .8em; padding: .2em .5em; margin-top: .2em; }
+.bd-m { position: relative; display: inline-block; text-align: center; border: 1px solid #A9B0B8; border-radius: 3px; background: white; color: #111; font: inherit; padding: 0; box-shadow: .07em .1em .2em rgba(0,0,0,.3); max-width: 13em; line-height: 1.25; overflow: hidden; }
+#bd-board.edit .bd-m, #bd-board.edit .bd-t { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bd-m .nm { display: block; font-weight: bold; padding: .22em .6em; white-space: nowrap; font-size: 1.1em; }
+.bd-m .sb { display: block; font-size: .78em; padding: .05em .4em; border-top: 1px solid rgba(0,0,0,.15); background: white; color: #333; }
+.bd-m .sb.ph { background: #E08A7E; color: #3A0A05; font-weight: bold; }
+.bd-m .sb.zan { background: #0B7A5B; color: white; font-weight: bold; }
+.bd-m .sb.off { background: var(--green-light); color: var(--green); font-weight: bold; }
+.bd-m .sb.memo { background: #FFF9D8; color: #222; white-space: normal; overflow-wrap: anywhere; }
+.bd-m .sb.diff { background: var(--red-light); color: var(--red); font-weight: bold; }
+.bd-m.c-yellow .nm { background: #FFE94A; }
+.bd-m.c-yline { border: .2em solid #F0D53A; }
+.bd-m.c-red .nm { background: #D9402F; color: white; }
+.bd-m.c-blue .nm { background: #1F3FB0; color: white; }
+.bd-m.c-green .nm { background: #0B7A5B; color: white; }
+.bd-m.c-orange .nm { background: #FF8A2B; }
+.bd-m.me { outline: .16em solid #7B5EA7; outline-offset: .06em; }
+.bd-m.sel, .bd-t.sel { outline: .2em solid var(--orange); outline-offset: .08em; }
+.bd-t { display: inline-block; background: #FFE94A; color: #222; border: 1px solid #C9B51F; border-radius: 3px; font-size: .78em; font-weight: bold; padding: .12em .4em; margin: 1px; line-height: 1.3; }
+.bd-m .bd-t { display: block; margin: 0; border-width: 1px 0 0; border-radius: 0; font-size: .78em; }
+.bd-t .aw { color: var(--red); }
+.bd-tray { display: flex; flex-wrap: wrap; gap: .3em; justify-content: flex-end; align-items: center; margin-top: .6em; min-height: 1.8em; }
+.bd-tray .hint { font-size: .78em; }
+#bd-board.pick [data-p]:hover, .bd-over { box-shadow: inset 0 0 0 .2em var(--orange); }
+#bd-board.pick [data-p] { cursor: pointer; }
+.bd-none { background: #FFF6DE; border: 2px dashed #E8C96A; border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+.bd-none b { font-size: 13px; }
+.bd-rest { margin-top: 8px; font-size: 13px; background: white; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+.bd-rest .bd-ms { margin-top: 6px; }
+.bd-notes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.bd-note { background: #CFEFF7; border: 1px solid #9FD3E2; box-shadow: 1px 2px 4px rgba(0,0,0,.15); padding: 6px 10px; font-size: 14px; max-width: 320px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.bd-note small { display: block; color: #4A6670; font-size: 11px; }
+.bd-note button { border: none; background: none; color: #4A6670; cursor: pointer; font-size: 11px; text-decoration: underline; padding: 0; margin-left: 6px; font-family: inherit; }
+#bd-panel { position: fixed; left: 0; right: 0; bottom: 0; background: white; border-top: 3px solid var(--orange); box-shadow: 0 -3px 12px rgba(0,0,0,.2); padding: 10px 14px; z-index: 60; display: none; }
+#bd-panel .in { max-width: 1000px; margin: 0 auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+#bd-panel input { width: auto; flex: 1; min-width: 160px; max-width: 340px; font-size: 15px; padding: 6px 8px; }
+#bd-ghost { position: fixed; pointer-events: none; z-index: 400; opacity: .9; font-size: clamp(12px, 1.05vw, 26px); transform: translate(-50%, -60%) rotate(-3deg); }
+#bd-msg { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); background: var(--red); color: white; font-weight: bold; padding: 8px 16px; border-radius: 6px; z-index: 250; display: none; max-width: 90vw; }
+body.bd-full header, body.bd-full .bd-small { display: none; }
+body.bd-full #v-board { padding: 8px; }
+body.bd-full #bd-board { --fs: clamp(12px, min(1.12vw, 2.1vh), 34px); }
+table.bs { border-collapse: collapse; font-size: 12px; }
+table.bs th, table.bs td { border: 1px solid #E3E3E3; padding: 3px 4px; text-align: left; white-space: nowrap; }
+table.bs th { background: var(--gray); position: sticky; top: 0; z-index: 2; }
+table.bs input, table.bs select { font-size: 13px; padding: 4px 5px; min-width: 76px; width: 100%; }
+table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
+@media (max-width: 899px) {
+  #v-board { padding: 8px 8px 110px; }
+  #bd-board { --fs: 14px; }
+  .bd-row { flex-wrap: wrap; }
+  .bd-row .bd-p { flex: 1 1 46%; }
+  .bd-mid { grid-template-columns: minmax(0, 1fr); }
+  .bd-wg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #bd-board.edit .bd-m, #bd-board.edit .bd-t { touch-action: pan-y; }
+}
 /* 使い方 */
 .help details { border-top: 1px solid #EEE; padding: 6px 0; }
 .help summary { cursor: pointer; font-weight: bold; font-size: 14px; color: #333; padding: 4px 0; }
@@ -480,6 +561,41 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
   </div>
 </section>
 
+<!-- 今日の配置表（だれでも） -->
+<section id="v-board" style="display:none;">
+  <button class="back bd-small" onclick="show('home')">← メニューに戻る</button>
+  <div class="bd-bar" id="bd-bar"></div>
+  <div id="bd-notes"></div>
+  <div id="bd-none"></div>
+  <div id="bd-board"></div>
+  <div id="bd-rest"></div>
+  <div id="bd-foot" class="hint bd-small" style="margin-top:8px;"></div>
+  <div id="bd-panel"></div>
+  <div id="bd-msg" role="alert"></div>
+</section>
+
+<!-- 配置表の設定（システム管理者） -->
+<section id="v-boardset" style="display:none;">
+  <div style="max-width:1100px; margin:0 auto; padding:16px;">
+    <button class="back" onclick="leaveBoardSet()">← 今日の配置表に戻る</button>
+    <div class="card">
+      <h2>配置表の設定<span class="lim">システム管理者だけに表示</span></h2>
+      <p class="hint">配置表の場所・内線番号、スタッフのマグネットの色と「いつもの場所」、札（NSTなど）を決めます。変えたら、下の「保存」を押してください。</p>
+      <div class="toolbar">
+        <button class="btn btn-gray btn-sm" onclick="exportBoardCfg()">設定をファイルに書き出す</button>
+        <button class="btn btn-gray btn-sm" onclick="document.getElementById('bs-file').click()">設定をファイルから読み込む</button>
+        <input type="file" id="bs-file" accept=".json" style="display:none;" onchange="importBoardCfg(this)">
+      </div>
+      <div id="bs-body"></div>
+      <div class="err" id="bs-err"></div>
+      <div class="toolbar" style="margin-top:10px;">
+        <button class="btn btn-green" onclick="saveBoardCfg()">保存</button>
+        <span class="hint" id="bs-dirty"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- 勤務変更・追加の申請 -->
 <section id="v-chg" style="display:none;">
   <div style="max-width:1000px; margin:0 auto; padding:16px;">
@@ -625,6 +741,20 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>次の期間の勤務表が配られると、上に「今の勤務表」「次の勤務表」の切り替えが出ます。「仮」と書かれているのは、希望休の受付中の仮の勤務表です（日直・夜勤・振休は決まっていて、交代などの勤務変更もできます）。</li>
           <li>時間休は「有12-17」（12時から17時まで休み）のように表示されます。</li>
           <li>「自分の勤務」の下の「<b>あなたの振休</b>」に、振休の対象になる出勤（土日祝の日直・業務・夜勤入り・夜勤明けと前回からの繰越）ごとに、振休の日か「<b>次回へ繰越</b>」かが出ます。「全員」の下には、全員の「次回へ繰越の振休」が出ます。</li>
+        </ul>
+      </details>
+
+      <details><summary>今日の配置表</summary>
+        <ul>
+          <li>メニューの「<b>今日の配置表</b>」で、その日にだれがどこにいるかをホワイトボードと同じ並びで見られます。前の日・次の日は上の「◀」「▶」や日付で切り替えます。</li>
+          <li>出勤・明け・入り・代休・有休等・出張などの欄は、<b>勤務表（確定版と、承認された勤務変更）から自動で</b>入ります。出勤の人は、決めてある「いつもの場所」に置かれます。残り当番と時間休も名前の下に出ます。</li>
+          <li><b>動かす</b>：名前をつかんで置きたい場所へ動かします。スマホでは、名前を押してから、置きたい場所を押します。ほかの人が開いている画面にも、20秒ほどで反映されます。</li>
+          <li><b>書き込む</b>：名前を押すと下に欄が出ます。「16:30〜 ミキシング」「AM健診」などを入れて「書く」を押すと、名前の下に出ます（その日だけ）。</li>
+          <li><b>札（NST・ICTなど）</b>：札をつかんで名前の上に置くか、札を押してから名前を押します。外すときは、札の置き場（病棟の下）に戻します。担当の人が休みになると、札は置き場に戻り「○○さん不在」と出ます。</li>
+          <li><b>付箋</b>：「＋ 付箋」で、全員への連絡をはれます。何日まではっておくかを選べます。</li>
+          <li>「前の平日の配置を写す」を押すと、前の平日の置き場所を、今日出勤の人に写します。「この日を勤務表どおりに戻す」は、その日に動かした分・書き込み・札をすべて取り消します。</li>
+          <li>配置表で動かしても<b>勤務表は変わりません</b>。急な休みなどは「勤務変更・追加の申請」から出してください（承認されると、配置表も自動で変わります）。勤務表と合わないところに置くと、赤い字で「勤務表では○○」と出ます。</li>
+          <li>「大きく表示」で、壁のモニターなどに合わせた全面の表示になります。過ぎた日は見るだけです。</li>
         </ul>
       </details>
 
@@ -778,6 +908,18 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
           <li>次の期間を確定（仮を含む）しても、今の期間の勤務表は期間が終わるまで「今の勤務表」として残ります。スタッフの画面には「今の勤務表」「次の勤務表」の切り替えが出ます。</li>
         </ul>
       </details>
+      <details><summary>今日の配置表の準備・設定</summary>
+        <ol>
+          <li>「今日の配置表」の右上の「<b>設定</b>」で、場所の名前・内線番号、スタッフのマグネットの色・内線・勤務時間、札（NSTなど）を決めて「保存」します。</li>
+          <li>「いつもの場所」は、平日の配置表に戻り、全員をホワイトボードどおりに動かしてから「<b>この配置を「いつもの場所」にする</b>」を押すと、まとめて覚えられます。次の日からは、出勤の人が自動でそこに置かれます。</li>
+          <li>曜日で場所が変わる人（外来ケモ室など）は、設定の表で、その曜日だけ別の場所を選びます。札も、曜日ごとの担当を決めておけます。</li>
+          <li>配置表を動かせる人は、「ログインした人はだれでも」か「承認者・システム管理者だけ」から選べます。</li>
+          <li>チームや名前を変えたときは、勤務表を確定し直すと配置表にも反映されます。新しい人は「場所が決まっていない人」に出るので、動かすか、設定で場所を決めてください。</li>
+          <li>設定はファイルに書き出して控えにできます。内線番号が入っているので、ファイルの置き場所に気をつけてください。</li>
+          <li>過ぎた日の配置表は、その日に動かした記録と、<b>今の</b>「いつもの場所」から組み立てて出します。あとで「いつもの場所」を変えると、過ぎた日の表示も変わります。</li>
+        </ol>
+      </details>
+
       <details><summary>承認・取り消しの代理</summary>
         <ul>
           <li>システム管理者は、自分が関わる申請も承認できます。「管理者の承認」では、受け手の代わりに承認すること（「受け手の代わりに承認」）もできます。</li>
@@ -884,7 +1026,7 @@ function storeGet(k) { try { return sessionStorage.getItem(k); } catch (e) { ret
 function storeSet(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
 
 // 処理中の表示。裏で自動的に行うもの（自動保存・お知らせの確認など）は覆わず、上の細い線だけ出す
-const BUSY_QUIET = { stateSave: 1, noticeList: 1, chgCounts: 1, reqAlerts: 1 };
+const BUSY_QUIET = { stateSave: 1, noticeList: 1, chgCounts: 1, reqAlerts: 1, boardPoll: 1, boardDo: 1 };
 const BUSY_LABEL = {
   login: 'ログインしています', logout: 'ログアウトしています', changePassword: '変更しています',
   reqSave: '申請しています', reqCancel: '取り消しています', reqImport: '勤務表に取り込んでいます',
@@ -895,6 +1037,7 @@ const BUSY_LABEL = {
   bulkAddUsers: 'スタッフを登録しています', rosterAddUsers: 'スタッフを登録しています',
   wfSave: '保存しています', periodSave: '保存しています', hourlySave: '保存しています',
   stateImport: '勤務表のデータを読み込んでいます', stateExport: '書き出しています', scheduleConfirm: '確定して配布しています', scheduleSame: '前の版と比べています',
+  boardCfgSave: '保存しています', boardSetBase: '覚えています',
   statsGet: '集計しています', statsMine: '集計しています',
 };
 let BUSY_N = 0, BUSY_T1 = null, BUSY_T2 = null, BUSY_OFF_AT = 0;
@@ -961,12 +1104,13 @@ const isApprover = () => ME && (ME.roles.indexOf('approver') >= 0 || isAdmin());
 /* ============================================================
    画面の切り替え
    ============================================================ */
-const VIEWS = ['login', 'password', 'home', 'users', 'log', 'req', 'wf', 'reqadmin', 'kinmu', 'schedule', 'chg', 'chgme', 'chgadm', 'stats', 'mystats', 'help', 'mail'];
+const VIEWS = ['login', 'password', 'home', 'users', 'log', 'req', 'wf', 'reqadmin', 'kinmu', 'schedule', 'chg', 'chgme', 'chgadm', 'stats', 'mystats', 'help', 'mail', 'board', 'boardset'];
 let CUR_VIEW = null;
 function show(v) {
   if (CUR_VIEW === 'kinmu' && v !== 'kinmu') kinmuFlush();   // 作成画面を離れるときは保存を急がせる
+  if (CUR_VIEW === 'board' && v !== 'board') closeBoard();
   CUR_VIEW = v;
-  document.querySelector('main').style.display = ['kinmu', 'schedule', 'chg', 'chgme', 'chgadm', 'stats', 'mystats', 'help'].indexOf(v) >= 0 ? 'none' : '';
+  document.querySelector('main').style.display = ['kinmu', 'schedule', 'chg', 'chgme', 'chgadm', 'stats', 'mystats', 'help', 'board', 'boardset'].indexOf(v) >= 0 ? 'none' : '';
   for (const x of VIEWS) document.getElementById('v-' + x).style.display = x === v ? '' : 'none';
   document.getElementById('logout-btn').style.display = v === 'login' ? 'none' : '';
   document.getElementById('help-btn').style.display = v === 'login' || !ME || ME.mustChange ? 'none' : '';
@@ -981,6 +1125,8 @@ function show(v) {
   if (v === 'reqadmin') loadReqAdmin();
   if (v === 'kinmu') openKinmu();
   if (v === 'schedule') loadScheduleView();
+  if (v === 'board') openBoard();
+  if (v === 'boardset') loadBoardSet();
   if (v === 'chg') loadChg();
   if (v === 'chgme') loadChgMe();
   if (v === 'chgadm') loadChgAdm();
@@ -1065,6 +1211,7 @@ function renderMenu() {
   const items = [
     { title: '希望休の申請', desc: '希望休（有・夏・特・×など）を申請します。日ごとの残り人数を見ながら申請できます。', go: 'req' },
     { title: '勤務表を見る', desc: '確定して配布された勤務表を見ます（自分の勤務・全員）。', go: 'schedule' },
+    { title: '今日の配置表', desc: 'その日にだれがどこにいるかを、ホワイトボードのように見られます。出勤・休みは勤務表から自動で入ります。', go: 'board' },
     { title: '勤務変更・追加の申請', desc: '確定した勤務表の交代、受け渡し（やってもらう・引き受ける）、だれでもよい交代・引き受けの募集、振休の交換、自分の勤務の変更、時間休（遅く来る・早く帰る）を申請します。', go: 'chg', key: 'mine', badge: '確認待ち', key2: 'wanted', badge2: '募集' },
     { title: '自分あての承認', desc: 'ほかの人から頼まれた交代・受け渡し・振休の交換を承認します。', go: 'chgme', key: 'toMe' },
     { title: '自分の集計', desc: '自分の日直・夜勤・有給・時間休などの回数を、月別・年度で見られます。', go: 'mystats' },
@@ -3042,6 +3189,389 @@ async function exportScheduleXlsx() {
 }
 
 /* ============================================================
+   今日の配置表（ホワイトボードの代わり）
+   出勤・休みはサーバーが勤務表から決める。画面は、動かした1回分ずつを送る（ほかの人の操作を消さないように）
+   ============================================================ */
+const BD_POLL_MS = 20000;
+let BD = null, BD_DATE = '', BD_SEL = null;    // BD_DATE が空なら「今日」（日付が変わると自動で次の日になる）／BD_SEL は {n: 名前} か {t: 札のid}
+let BD_NOTE = false;    // 付箋を書いている間は、読み直しても下の欄をそのままにする
+let BD_TIMER = null, BD_WAIT = 0, BD_POLLING = false, BD_COUNT = 0, BD_DRAG = null, BD_Q = Promise.resolve();
+async function openBoard() {
+  BD_SEL = null; BD_NOTE = false;
+  document.getElementById('bd-bar').innerHTML = '<p class="hint">読み込み中…</p>';
+  try { BD = await call('boardView', { date: BD_DATE }); renderBoard(); }
+  catch (e) { document.getElementById('bd-bar').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+  clearInterval(BD_TIMER);
+  if (CUR_VIEW === 'board') BD_TIMER = setInterval(pollBoard, BD_POLL_MS);
+}
+function closeBoard() {
+  clearInterval(BD_TIMER); BD_TIMER = null; BD_SEL = null;
+  boardFull(false); boardDragEnd();
+}
+async function pollBoard() {
+  if (CUR_VIEW !== 'board' || !BD || BD_WAIT || BD_POLLING || BD_DRAG || document.hidden) return;
+  BD_POLLING = true;
+  try {
+    BD_COUNT++;
+    // 10回に1回は、変わっていなくても読み直す（取りこぼしがあっても直るように）
+    const r = await call('boardPoll', { date: BD_DATE, shown: BD.date, stamp: BD_COUNT % 10 ? BD.stamp : '' });
+    if (CUR_VIEW === 'board' && BD && !r.same && !BD_WAIT && !BD_DRAG) { BD = r; renderBoard(); }
+    if (CUR_VIEW === 'board') boardMsg('');
+  } catch (e) { if (CUR_VIEW === 'board') boardMsg('最新の内容を読めていません：' + e.message, true); }
+  BD_POLLING = false;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollBoard(); });
+function boardMsg(t, keep) {
+  const el = document.getElementById('bd-msg');
+  if (!el) return;
+  el.textContent = t; el.style.display = t ? 'block' : 'none';
+  clearTimeout(boardMsg.timer);
+  if (t && !keep) boardMsg.timer = setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+// 操作を1つずつ順番に送る。画面は先に変えておき、送り終わったらサーバーの内容に合わせる
+function boardDo(op, p, local) {
+  if (!BD || !BD.canEdit) return;
+  const date = BD.date;
+  if (local) local();
+  BD_WAIT++;
+  renderBoard();
+  BD_Q = BD_Q.then(async () => {
+    let r = null, err = null;
+    try { r = await call('boardDo', Object.assign({ op: op, date: date }, p)); } catch (e) { err = e; }
+    BD_WAIT--;
+    if (CUR_VIEW !== 'board' || !BD || BD.date !== date) return;
+    if (err) {
+      boardMsg('反映できませんでした：' + err.message);
+      if (!BD_WAIT) { try { BD = await call('boardView', { date: date }); } catch (e) {} if (CUR_VIEW === 'board' && BD) renderBoard(); }
+    } else if (!BD_WAIT) { BD = r; if (!BD_DRAG) renderBoard(); }
+  });
+}
+function boardGo(date) {
+  BD_DATE = !date || (BD && date === BD.today) ? '' : date;
+  openBoard();
+}
+function boardPlaceName(id) { const p = BD.places.find(x => x.id === id); return p ? p.name : BD.auto[id] || ''; }
+function boardMove(n, to) {
+  const x = BD.people.find(q => q.name === n);
+  BD_SEL = null;
+  if (!x || x.place === to || to === 'x_none') { renderBoard(); return; }
+  boardDo('move', { name: n, to: to }, () => { x.place = to; x.moved = to !== x.auto; x.diff = ''; });
+}
+function boardTag(id, n) {
+  const t = BD.tags.find(q => q.id === id);
+  BD_SEL = null;
+  if (!t || t.name === n) { renderBoard(); return; }
+  boardDo('tag', { tag: id, name: n }, () => { t.name = n; t.away = ''; });
+}
+
+/* ---- 表示 ---- */
+function boardTagHtml(t) {
+  return '<span class="bd-t' + (BD_SEL && BD_SEL.t === t.id ? ' sel' : '') + '" data-t="' + esc(t.id) + '">' + esc(t.text) +
+    (t.away ? ' <span class="aw">（' + esc(t.away) + 'さん不在）</span>' : '') + '</span>';
+}
+function boardMag(x) {
+  const sb = (cls, t) => t ? '<span class="sb ' + cls + '">' + esc(t) + '</span>' : '';
+  return '<span class="bd-m c-' + esc(x.color) + (x.name === ME.name ? ' me' : '') + (BD_SEL && BD_SEL.n === x.name ? ' sel' : '') + '" data-n="' + esc(x.name) + '">' +
+    '<span class="nm">' + esc(x.name) + '</span>' + sb('ph', x.phone) + sb('', x.hours) + sb('zan', x.duty) + sb('off', x.off) + sb('', x.until) +
+    BD.tags.filter(t => t.name === x.name).map(boardTagHtml).join('') + sb('memo', x.memo) + sb('diff', x.diff) + '</span>';
+}
+function renderBoard() {
+  if (!BD || CUR_VIEW !== 'board') return;
+  const at = id => BD.people.filter(x => x.place === id), mags = id => at(id).map(boardMag).join('');
+  const inp = document.getElementById('bd-memo'), typing = inp && document.activeElement === inp ? { n: inp.dataset.for, v: inp.value } : null;
+  // 上のバー
+  const isToday = BD.date === BD.today, full = document.body.classList.contains('bd-full');
+  document.getElementById('bd-bar').innerHTML =
+    '<button class="btn btn-gray btn-sm" data-go="-1" aria-label="前の日">◀</button>' +
+    '<h2 class="' + (BD.rest ? 'rest' : '') + '">' + esc(mdw(BD.date)) + (BD.holiday ? ' ' + esc(BD.holiday) : '') + (isToday ? '' : BD.date < BD.today ? '（過ぎた日）' : '（これから）') + '</h2>' +
+    '<button class="btn btn-gray btn-sm" data-go="1" aria-label="次の日">▶</button>' +
+    (isToday ? '' : '<button class="btn btn-sm" data-go="0">今日</button>') +
+    '<input type="date" class="bd-small" id="bd-date" value="' + BD.date + '" aria-label="日付を選ぶ">' +
+    (BD.canEdit ? '<button class="btn btn-sm" data-a="note">＋ 付箋</button>' : '') +
+    (BD.canEdit && !BD.rest ? '<button class="btn btn-gray btn-sm bd-small" data-a="prev">前の平日の配置を写す</button>' : '') +
+    (BD.canEdit ? '<button class="btn btn-gray btn-sm bd-small" data-a="reset">この日を勤務表どおりに戻す</button>' : '') +
+    '<span class="sp"></span>' +
+    '<span class="hint">' + (BD_WAIT ? '保存しています…' : BD.updatedAt ? '最後の変更 ' + esc(fmtDateTime(BD.updatedAt).slice(5)) + ' ' + esc(BD.by) : '') + '</span>' +
+    '<button class="btn btn-gray btn-sm" data-a="full">' + (full ? '元の大きさに戻す' : '大きく表示') + '</button>';
+  document.querySelectorAll('#bd-bar [data-go]').forEach(b => { b.onclick = () => boardGo(b.dataset.go === '0' ? '' : addDaysC(BD.date, Number(b.dataset.go))); });
+  document.getElementById('bd-date').onchange = e => { if (e.target.value) boardGo(e.target.value); };
+  document.querySelectorAll('#bd-bar [data-a]').forEach(b => { b.onclick = () => boardAct(b.dataset.a); });
+  // お知らせ・付箋
+  document.getElementById('bd-notes').innerHTML =
+    (BD.schedule ? (BD.schedule.provisional ? '<p class="notice" style="margin:0 0 8px;">この日は<b>仮の勤務表</b>をもとにしています（希望休の取り込み前）。</p>' : '')
+      : '<p class="alert" style="margin:0 0 8px;">この日の<b>確定した勤務表がありません</b>。休み・夜勤などがわからないため、平日は全員を出勤として表示しています。</p>') +
+    (BD.notes.length ? '<div class="bd-notes">' + BD.notes.map(n => '<div class="bd-note">' + esc(n.text) + '<small>' + esc(n.by) + '・' + (n.to > n.from ? md(n.to) + 'まで' : 'この日だけ') +
+      (BD.canEdit ? '<button data-note="' + esc(n.id) + '">はがす</button>' : '') + '</small></div>').join('') + '</div>' : '');
+  document.querySelectorAll('#bd-notes [data-note]').forEach(b => { b.onclick = () => {
+    const n = BD.notes.find(q => q.id === b.dataset.note);
+    if (n && confirm('この付箋をはがしますか？\n\n' + n.text)) boardDo('noteDel', { id: n.id }, () => { BD.notes = BD.notes.filter(q => q !== n); });
+  }; });
+  // 場所が決まっていない人
+  const none = mags('x_none');
+  document.getElementById('bd-none').innerHTML = none ? '<div class="bd-none"><b>場所が決まっていない人（出勤）</b>' + (BD.canEdit ? '<span class="hint"> 置く場所へ動かしてください。</span>' : '') +
+    '<div class="bd-ms" style="margin-top:6px; font-size:14px;">' + none + '</div></div>' : '';
+  // 盤面
+  const phone = p => p.phone ? '<small>' + esc(p.phone) + '</small>' : '';
+  const box = (p, cls) => '<div class="bd-p ' + (cls || '') + '" data-p="' + esc(p.id) + '"><div class="hd"><span class="bd-lb">' + esc(p.name) + phone(p) + '</span></div><div class="bd-ms">' + mags(p.id) + '</div></div>';
+  const area = a => BD.places.filter(p => p.area === a), row = (a, cls) => area(a).length ? '<div class="bd-row ' + (cls || '') + '">' + area(a).map(p => box(p)).join('') + '</div>' : '';
+  const auto = (id, cls) => box({ id: id, name: BD.auto[id], phone: '' }, 'auto ' + (cls || ''));
+  const col = a => '<div class="bd-l" style="flex:' + (a === 'center' ? 3 : 1) + ';">' + area(a).map(p => box(p)).join('') + '</div>';
+  const tray = BD.tags.filter(t => !t.name);
+  document.getElementById('bd-board').className = (BD.canEdit ? 'edit' : '') + (BD_SEL ? ' pick' : '');
+  document.getElementById('bd-board').innerHTML = row('top') +
+    '<div class="bd-mid"><div class="bd-l">' + row('left') + '<div class="bd-row grow">' + ['center', 'office'].filter(a => area(a).length).map(col).join('') + '</div></div>' +
+    '<div class="bd-ward"><span class="bd-lb">' + esc(BD.areas.ward) + '</span><div class="bd-wg">' +
+    area('ward').map(p => '<div class="bd-w" data-p="' + esc(p.id) + '"><span class="lb">' + esc(p.name) + phone(p) + '</span><div class="bd-ms">' +
+      (mags(p.id) || (BD.rest ? '' : '<span class="vac">空き</span>')) + '</div></div>').join('') + '</div>' +
+    (BD.tags.length ? '<div class="bd-tray" data-tray="1"><span class="hint">札の置き場</span>' + tray.map(boardTagHtml).join('') + '</div>' : '') + '</div></div>' +
+    '<div class="bd-row">' + ['x_ake', 'x_iri', 'x_furi', 'x_yu', 'x_out', 'x_etc'].map(id => auto(id, id === 'x_out' || id === 'x_etc' ? 'out' : '')).join('') + '</div>';
+  // 土日祝の休みの人
+  const rest = at('x_rest'), rs = document.getElementById('bd-rest');
+  const open = rs.querySelector('details') ? rs.querySelector('details').open : false;
+  rs.innerHTML = rest.length ? '<div class="bd-rest" data-p="x_rest"><details' + (open || BD_SEL ? ' open' : '') + '><summary>休み ' + rest.length + '人</summary><div class="bd-ms">' + rest.map(boardMag).join('') + '</div></details></div>' : '';
+  document.getElementById('bd-foot').innerHTML = (BD.schedule ? '勤務表「' + esc(BD.schedule.label) + '」（承認された勤務変更を含む）をもとにしています。' : '') +
+    (BD.canEdit ? '名前をつかんで動かすか、名前を押してから置く場所を押します。配置表で動かしても、勤務表は変わりません。' : BD.date < BD.today ? '過ぎた日は見るだけです。' : '見るだけの表示です。') +
+    (BD.canSetup ? '<div class="toolbar" style="margin-top:8px;">' + lim(LIM_AD) + '<button class="btn btn-sm" data-a="set">設定</button>' +
+      (BD.canEdit && !BD.rest ? '<button class="btn btn-sm" data-a="base">この配置を「いつもの場所」にする</button>' : '') + '</div>' : '');
+  document.querySelectorAll('#bd-foot [data-a]').forEach(b => { b.onclick = () => boardAct(b.dataset.a); });
+  renderBoardPanel(typing);
+  boardFit();
+}
+// 「大きく表示」のとき、画面の高さに全部おさまるまで字を小さくする
+function boardFit() {
+  const el = document.getElementById('bd-board');
+  if (!el) return;
+  el.style.removeProperty('--fs');
+  if (!document.body.classList.contains('bd-full') || window.innerWidth < 900) return;
+  const over = () => document.getElementById('v-board').getBoundingClientRect().height > window.innerHeight;
+  for (let fs = parseFloat(getComputedStyle(el).fontSize); fs > 10 && over(); ) { fs -= .5; el.style.setProperty('--fs', fs + 'px'); }
+}
+window.addEventListener('resize', () => { if (CUR_VIEW === 'board' && BD) boardFit(); });
+// 選んでいる名前・札の操作の欄（画面の下）
+function renderBoardPanel(typing) {
+  const el = document.getElementById('bd-panel');
+  if (BD_SEL) BD_NOTE = false;
+  if (BD_NOTE) return;
+  const x = BD_SEL && BD_SEL.n ? BD.people.find(q => q.name === BD_SEL.n) : null, t = BD_SEL && BD_SEL.t ? BD.tags.find(q => q.id === BD_SEL.t) : null;
+  if (!x && !t) { BD_SEL = null; el.style.display = 'none'; el.innerHTML = ''; return; }
+  const close = '<button class="btn btn-gray btn-sm" data-c="close" style="margin-left:auto;">閉じる</button>';
+  el.innerHTML = '<div class="in">' + (x
+    ? '<b style="font-size:16px;">' + esc(x.name) + '</b><span>置きたい場所を押すと動きます（今は「' + esc(boardPlaceName(x.place)) + '」）</span>' +
+      '<input type="text" id="bd-memo" maxlength="60" data-for="' + esc(x.name) + '" placeholder="例：16:30〜 ミキシング" aria-label="書き込み" value="' + esc(typing && typing.n === x.name ? typing.v : x.memo) + '">' +
+      '<button class="btn btn-green btn-sm" data-c="memo">書く</button>' +
+      (x.moved || x.memo ? '<button class="btn btn-gray btn-sm" data-c="reset">この人を勤務表どおりに戻す</button>' : '')
+    : '<b>札「' + esc(t.text) + '」</b><span>付けたい人の名前を押してください。</span>' + (t.name ? '<button class="btn btn-gray btn-sm" data-c="untag">' + esc(t.name) + 'さんから外す</button>' : '')) + close + '</div>';
+  el.style.display = 'block';
+  const memo = () => {
+    const v = document.getElementById('bd-memo').value.trim();
+    BD_SEL = null;
+    if (v === x.memo) { renderBoard(); return; }
+    boardDo('memo', { name: x.name, text: v }, () => { x.memo = v; });
+  };
+  el.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => {
+    const c = b.dataset.c;
+    if (c === 'close') { BD_SEL = null; renderBoard(); }
+    if (c === 'memo') memo();
+    if (c === 'untag') boardTag(t.id, '');
+    if (c === 'reset') { BD_SEL = null; boardDo('reset', { name: x.name }, () => { x.place = x.auto; x.moved = false; x.memo = ''; x.diff = ''; }); }
+  }; });
+  const inp = document.getElementById('bd-memo');
+  if (inp) {
+    inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) memo(); };
+    if (typing && typing.n === x.name) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  }
+}
+async function boardAct(a) {
+  if (a === 'full') { boardFull(!document.body.classList.contains('bd-full')); renderBoard(); }
+  if (a === 'set') show('boardset');
+  if (a === 'prev' && confirm('前の平日の置き場所を、' + mdw(BD.date) + 'に出勤の人に写します。この日にすでに動かした人の場所も変わります。よろしいですか？')) boardDo('copyPrev', {});
+  if (a === 'reset' && confirm('この日（' + mdw(BD.date) + '）に動かした分・書き込み・札を、すべて取り消して勤務表どおりに戻します。よろしいですか？')) boardDo('resetAll', {});
+  if (a === 'note') openBoardNote();
+  if (a === 'base') {
+    if (!confirm('今の配置を、出勤の人の「いつもの場所」として覚えます。次の日からは、出勤の人が自動でここに置かれます。よろしいですか？')) return;
+    try { await BD_Q; const r = await call('boardSetBase', { date: BD.date }); BD = r.view; renderBoard(); alert(r.n ? r.n + '人の「いつもの場所」を変えました。' : '変わるところはありませんでした。'); }
+    catch (e) { alert(e.message); }
+  }
+}
+function openBoardNote() {
+  BD_SEL = null; renderBoard();
+  BD_NOTE = true;
+  const el = document.getElementById('bd-panel');
+  el.innerHTML = '<div class="in"><b>付箋</b><input type="text" id="bd-note" maxlength="200" placeholder="例：15時〜17時 部屋の点検" style="max-width:none;"><label>はっておく日 <input type="date" id="bd-note-to" min="' + BD.date + '" value="' + BD.date + '" style="min-width:0;"> まで</label>' +
+    '<button class="btn btn-green btn-sm" id="bd-note-ok">はる</button><button class="btn btn-gray btn-sm" id="bd-note-no">やめる</button></div>';
+  el.style.display = 'block';
+  document.getElementById('bd-note').focus();
+  document.getElementById('bd-note-no').onclick = () => { BD_NOTE = false; renderBoard(); };
+  document.getElementById('bd-note-ok').onclick = () => {
+    const text = document.getElementById('bd-note').value.trim(), to = document.getElementById('bd-note-to').value || BD.date;
+    if (!text) { document.getElementById('bd-note').focus(); return; }
+    if (to < BD.date) { boardMsg('はっておく日は、この日以降にしてください。'); return; }
+    BD_NOTE = false;
+    boardDo('noteAdd', { text: text, to: to }, () => { BD.notes = BD.notes.concat([{ id: '', text: text, from: BD.date, to: to, by: ME.name }]); });
+  };
+}
+function boardFull(on) {
+  document.body.classList.toggle('bd-full', on);
+  // 全画面にできない環境（GASの枠の中など）では、画面の中でだけ大きくする
+  try {
+    if (on && document.documentElement.requestFullscreen) { const r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); }
+    if (!on && document.fullscreenElement) document.exitFullscreen();
+  } catch (e) {}
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('bd-full')) { boardFull(false); renderBoard(); } });
+
+/* ---- 動かす（マウス・指の両方。6px 動いたらつかんだことにし、動かなければ「押した」とみなす）---- */
+function boardClick(target) {
+  const tg = target.closest('[data-t]'), mg = target.closest('[data-n]'), pl = target.closest('[data-p]'), tr = target.closest('[data-tray]');
+  if (BD_SEL && BD_SEL.t && mg) { boardTag(BD_SEL.t, mg.dataset.n); return; }
+  if (BD_SEL && BD_SEL.t && tr && !tg) { boardTag(BD_SEL.t, ''); return; }
+  if (tg) { BD_SEL = BD_SEL && BD_SEL.t === tg.dataset.t ? null : { t: tg.dataset.t }; renderBoard(); return; }
+  if (mg) { BD_SEL = BD_SEL && BD_SEL.n === mg.dataset.n ? null : { n: mg.dataset.n }; renderBoard(); return; }
+  if (BD_SEL && BD_SEL.n && pl) boardMove(BD_SEL.n, pl.dataset.p);
+}
+function boardDropTarget(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (!el || !BD_DRAG) return null;
+  return BD_DRAG.t ? el.closest('#v-board [data-n]') || el.closest('#v-board [data-tray]') : el.closest('#v-board [data-p]');
+}
+function boardDragEnd() {
+  const g = document.getElementById('bd-ghost');
+  if (g) g.remove();
+  document.querySelectorAll('.bd-over').forEach(x => x.classList.remove('bd-over'));
+  BD_DRAG = null;
+}
+document.addEventListener('pointerdown', e => {
+  if (CUR_VIEW !== 'board' || !BD || !BD.canEdit || e.button || !e.target.closest) return;
+  const el = e.target.closest('#v-board [data-t]') || e.target.closest('#v-board [data-n]');
+  if (!el) return;
+  if (e.pointerType === 'touch' && window.innerWidth < 900) return;   // スマホは画面を上下に動かすのと重なるので、押して動かす方だけ
+  BD_DRAG = { el: el, n: el.dataset.n || '', t: el.dataset.t || '', x: e.clientX, y: e.clientY, on: false, pid: e.pointerId };
+});
+document.addEventListener('pointermove', e => {
+  if (!BD_DRAG || e.pointerId !== BD_DRAG.pid) return;
+  if (!BD_DRAG.on) {
+    if (Math.hypot(e.clientX - BD_DRAG.x, e.clientY - BD_DRAG.y) < 6) return;
+    BD_DRAG.on = true;
+    const g = document.createElement('div');
+    g.id = 'bd-ghost'; g.appendChild(BD_DRAG.el.cloneNode(true));
+    document.body.appendChild(g);
+  }
+  e.preventDefault();
+  const g = document.getElementById('bd-ghost');
+  g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+  document.querySelectorAll('.bd-over').forEach(x => x.classList.remove('bd-over'));
+  const to = boardDropTarget(e);
+  if (to) to.classList.add('bd-over');
+}, { passive: false });
+document.addEventListener('pointerup', e => {
+  if (!BD_DRAG || e.pointerId !== BD_DRAG.pid) return;
+  const d = BD_DRAG, to = d.on ? boardDropTarget(e) : null;
+  boardDragEnd();
+  if (!d.on) return;
+  BD_DROPPED = Date.now();   // このあとに続く click は「押した」に数えない
+  if (to && d.t) boardTag(d.t, to.dataset.n || '');
+  else if (to) boardMove(d.n, to.dataset.p);
+});
+let BD_DROPPED = 0;
+document.addEventListener('pointercancel', () => { if (BD_DRAG) boardDragEnd(); });
+document.addEventListener('click', e => {
+  if (CUR_VIEW !== 'board' || !BD || !BD.canEdit || Date.now() - BD_DROPPED < 300 || !e.target.closest) return;
+  if (e.target.closest('#bd-board, #bd-none, #bd-rest')) boardClick(e.target);
+});
+
+/* ---- 配置表の設定（システム管理者）---- */
+let BS = null;    // {cfg, teams, areas, edit}
+const BS_COLORS = { white: '白', yellow: '黄', yline: '白（黄色の枠）', red: '赤', blue: '青', green: '緑', orange: 'オレンジ' };
+async function loadBoardSet() {
+  document.getElementById('bs-body').innerHTML = '<p class="hint">読み込み中…</p>';
+  try { BS = await call('boardCfgGet'); BS.dirty = false; renderBoardSet(); }
+  catch (e) { document.getElementById('bs-body').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+function leaveBoardSet() {
+  if (BS && BS.dirty && !confirm('保存していない変更があります。保存しないで戻りますか？')) return;
+  show('board');
+}
+function bsDirty() { BS.dirty = true; document.getElementById('bs-dirty').textContent = '保存していない変更があります。'; }
+function bsNewId(list, head) { let i = 1; while (list.some(x => x.id === head + i)) i++; return head + i; }
+function renderBoardSet() {
+  const c = BS.cfg, opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>';
+  const inp = (path, v, ph, w) => '<input type="text" data-k="' + esc(path) + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" style="' + (w ? 'min-width:' + w + 'px;' : '') + '">';
+  const places = (cur, empty) => opt('', empty, cur || '') + c.places.map(p => opt(p.id, p.name, cur)).join('') + opt('x_etc', '時短・その他', cur);
+  const names = [].concat.apply([], BS.teams.map(t => t[1])), wds = [1, 2, 3, 4, 5];
+  const btn = (a, i, t) => '<button class="btn btn-gray btn-sm" data-a="' + a + '" data-i="' + i + '">' + t + '</button>';
+  let h = '<h3 class="st">配置表を動かせる人</h3><select data-k="editBy" style="max-width:320px;">' + Object.keys(BS.edit).map(k => opt(k, BS.edit[k], c.editBy)).join('') + '</select>';
+  h += '<h3 class="st">場所と内線番号</h3><p class="hint">上から順に並びます。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th></th></tr>' +
+    c.places.map((p, i) => '<tr><td>' + inp('places|' + i + '|name', p.name, '', 130) + '</td><td>' + inp('places|' + i + '|phone', p.phone, '', 80) + '</td><td><select data-k="places|' + i + '|area">' +
+      Object.keys(BS.areas).map(a => opt(a, BS.areas[a], p.area)).join('') + '</select></td><td>' + btn('up', i, '上へ') + ' ' + btn('down', i, '下へ') + ' ' + btn('pdel', i, '消す') + '</td></tr>').join('') +
+    '</table></div><p>' + btn('padd', 0, '＋ 場所を足す') + '</p>';
+  h += '<h3 class="st">スタッフのマグネットと、いつもの場所</h3><p class="hint">曜日の欄は、その曜日だけ別の場所になるときに選びます（空欄なら「いつもの場所」）。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>色</th><th>内線番号</th><th>勤務時間</th><th>いつもの場所</th>' +
+    wds.map(d => '<th>' + YOBI[d] + '</th>').join('') + '</tr>' +
+    BS.teams.map(t => '<tr class="team"><td colspan="10">' + esc(t[0]) + '</td></tr>' + t[1].map(n => {
+      const x = c.people[n] || {}, k = 'people|' + n + '|';
+      return '<tr><td><b>' + esc(n) + '</b></td><td><select data-k="' + esc(k) + 'color">' + Object.keys(BS_COLORS).map(v => opt(v, BS_COLORS[v], x.color || 'white')).join('') + '</select></td><td>' + inp(k + 'phone', x.phone) + '</td><td>' + inp(k + 'hours', x.hours, '8:45〜16:00', 100) +
+        '</td><td><select data-k="' + esc(k) + 'base">' + places(x.base, '（決めない）') + '</select></td>' + wds.map(d => '<td><select data-k="' + esc(k) + 'wd|' + d + '">' + places((x.wd || {})[d], '') + '</select></td>').join('') + '</tr>';
+    }).join('')).join('') + '</table></div>';
+  h += '<h3 class="st">札（NST・ICTなど）</h3><p class="hint">曜日ごとの担当を決めておくと、その人が出勤の日は自動で付きます。</p><div class="scroll"><table class="bs"><tr><th>札の文字</th>' + wds.map(d => '<th>' + YOBI[d] + '</th>').join('') + '<th></th></tr>' +
+    c.tags.map((t, i) => '<tr><td>' + inp('tags|' + i + '|text', t.text, '', 150) + '</td>' + wds.map(d => { const cur = (t.wd || {})[d] || ''; return '<td><select data-k="tags|' + i + '|wd|' + d + '">' + opt('', '', cur) +
+      (cur && names.indexOf(cur) < 0 ? opt(cur, cur + '（名簿にいない）', cur) : '') + names.map(n => opt(n, n, cur)).join('') + '</select></td>'; }).join('') + '<td>' + btn('tdel', i, '消す') + '</td></tr>').join('') +
+    '</table></div><p>' + btn('tadd', 0, '＋ 札を足す') + '</p>';
+  const el = document.getElementById('bs-body'), tops = Array.from(el.querySelectorAll('.scroll')).map(x => x.scrollTop);
+  el.innerHTML = h;
+  el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = tops[i] || 0; });
+  document.getElementById('bs-dirty').textContent = BS.dirty ? '保存していない変更があります。' : '';
+  document.getElementById('bs-err').textContent = '';
+  el.querySelectorAll('[data-k]').forEach(f => { f.onchange = () => {
+    const k = f.dataset.k.split('|'), last = k.pop();
+    let o = c;
+    k.forEach(x => { o = o[x] = o[x] || {}; });
+    o[last] = f.value.trim();
+    bsDirty();
+    if (k[0] === 'places' && last === 'name') renderBoardSet();   // 場所の名前は、下の選択肢にも出す
+  }; });
+  el.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => {
+    const a = b.dataset.a, i = Number(b.dataset.i), P = c.places;
+    if (a === 'up' && i > 0) P.splice(i - 1, 0, P.splice(i, 1)[0]);
+    if (a === 'down' && i < P.length - 1) P.splice(i + 1, 0, P.splice(i, 1)[0]);
+    if (a === 'pdel') { if (!confirm('「' + P[i].name + '」を消しますか？ ここを「いつもの場所」にしている人は、場所が決まっていない人になります。')) return; P.splice(i, 1); }
+    if (a === 'padd') P.push({ id: bsNewId(P, 'n'), name: '新しい場所', area: 'ward', phone: '' });
+    if (a === 'tdel') c.tags.splice(i, 1);
+    if (a === 'tadd') c.tags.push({ id: bsNewId(c.tags, 'n'), text: '新しい札', wd: {} });
+    BS.dirty = true; renderBoardSet();
+  }; });
+}
+async function saveBoardCfg() {
+  if (!BS) return;
+  document.getElementById('bs-err').textContent = '';
+  try { BS.cfg = await call('boardCfgSave', { cfg: BS.cfg }); BS.dirty = false; renderBoardSet(); alert('保存しました。'); }
+  catch (e) { document.getElementById('bs-err').textContent = e.message; }
+}
+function exportBoardCfg() {
+  if (!BS) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: 'haichi-settings', cfg: BS.cfg }, null, 1)], { type: 'application/json' }));
+  a.download = '配置表の設定.json';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function importBoardCfg(input) {
+  const f = input.files[0];
+  input.value = '';
+  if (!f || !BS) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let d = null;
+    try { d = JSON.parse(rd.result); } catch (e) {}
+    if (!d || d.kind !== 'haichi-settings' || !d.cfg || !Array.isArray(d.cfg.places) || !Array.isArray(d.cfg.tags)) { alert('配置表の設定のファイルではありません。'); return; }
+    if (!confirm('今の設定を、ファイルの内容に置き換えます。よろしいですか？（「保存」を押すまでは、配置表には反映されません）')) return;
+    BS.cfg = Object.assign({ editBy: 'all' }, d.cfg, { people: d.cfg.people || {} });
+    BS.dirty = true; renderBoardSet();
+    const names = [].concat.apply([], BS.teams.map(t => t[1])), miss = Object.keys(BS.cfg.people).filter(n => names.indexOf(n) < 0);
+    if (miss.length) alert('名簿にいない名前があります（配置表には出ません）：' + miss.join('、'));
+  };
+  rd.readAsText(f);
+}
+
+
+/* ============================================================
    モーダル・起動
    ============================================================ */
 function openModal(id) { document.getElementById(id).style.display = 'block'; }
@@ -3056,6 +3586,7 @@ function resetViews() {
   CHG_SV = null; SV_CACHE = {}; SC_LABEL = ''; CG_LABEL = ''; CGG.month = null; CGG.cells = null; CGG.all = false;
   USERS = []; ML = null; RV = null; AV = null; _eff = null; WF = null; SV = null; CG = null; CG_KIND = null; CG_PAYLOAD = null; CA_LIST = []; PICK = null;
   RQ_MONTH = null; RA_MONTH = null; SC_MONTH = null; SC_MODE = 'me'; CA_FILTER = 'wait'; NTC_ALL = false; ST = null; ST_TAB = 'overview'; ST_SORT = null; MS = null;
+  BD = null; BD_DATE = ''; BD_SEL = null; BS = null;
 }
 
 (async function init() {
