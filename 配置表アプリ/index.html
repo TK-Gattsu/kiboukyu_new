@@ -107,6 +107,7 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 .bd-ward { flex: 1; background: white; padding: 0 .4em .4em; border-radius: 2px; }
 .bd-ward > .bd-lb { display: inline-block; margin-left: -.4em; }
 .bd-wg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5em; margin-top: .5em; }
+.bd-wg.col .bd-w { grid-column: var(--c); grid-row: var(--r); }
 .bd-w { display: flex; gap: .3em; min-height: 3.9em; align-items: flex-start; border-radius: 4px; padding: .15em; }
 .bd-w .lb { background: #E08A7E; font-weight: bold; padding: .25em .3em; text-align: center; min-width: 2.9em; line-height: 1.2; border-radius: 2px; flex-shrink: 0; }
 .bd-w .lb small { color: #4A0E08; }
@@ -173,7 +174,8 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
   .bd-sub { grid-auto-flow: row; }
   .bd-sub .bd-p { border-left: none; border-top: 1px solid #B8C0CA; }
   .bd-mid { grid-template-columns: minmax(0, 1fr); }
-  .bd-wg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bd-wg, .bd-wg.col { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .bd-wg.col .bd-w { grid-column: auto; grid-row: auto; }
   #bd-board.edit .bd-m, #bd-board.edit .bd-t { touch-action: pan-y; }
 }
 /* 使い方 */
@@ -270,7 +272,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
         <ol>
           <li>はじめは、<b>システム管理者だけ</b>が開けます。試す人を広げるときは、「設定」の「配置表を開ける人」を変えて「保存」します。だれがシステム管理者・承認者かは、勤務管理アプリでの指名のままです。</li>
           <li>配置表の下の「<b>設定</b>」で、場所の名前・内線番号、スタッフのマグネットの色・内線・勤務時間、札（NSTなど）を決めて「保存」します。場所と札は「上へ」「下へ」で並べ替えられます。</li>
-          <li>病棟の「<b>兼任の組</b>」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら同じ階どうしです。階の数字（7A は 3）か、病棟の名前（NICU は 4A）を入れると変えられます。</li>
+          <li>病棟の「<b>兼任の組</b>」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら同じ階どうしです。階の数字（7A は 3）か、病棟の名前（NICU は 4A）を入れると変えられます。配置表では、同じ組の病棟が縦に1列に並びます。</li>
           <li>「いつもの場所」は、平日の配置表に戻り、全員をホワイトボードどおりに動かしてから「<b>この配置を「いつもの場所」にする</b>」を押すと、まとめて覚えられます。次の日からは、出勤の人が自動でそこに置かれます。</li>
           <li>曜日で場所が変わる人（外来ケモ室など）は、設定の表で、その曜日だけ別の場所を選びます。札も、曜日ごとの担当を決めておけます。</li>
           <li>配置表を動かせる人は、「ログインした人はだれでも」か「承認者・システム管理者だけ」から選べます。</li>
@@ -541,13 +543,16 @@ function renderBoard() {
     if (c.name) return '<span class="vac cv' + (c.auto ? ' auto' : '') + sel + '" data-cv="' + esc(p.id) + '">兼 ' + esc(c.name) + (c.auto ? '<small>自動</small>' : '') + '</span>';
     return '<span class="vac' + (c.auto ? ' ng' : '') + sel + '" data-cv="' + esc(p.id) + '">空き' + (c.auto && BD.canEdit ? '<small>兼任を選ぶ</small>' : '') + '</span>';
   };
+  // 病棟は、兼任の組（階）ごとに縦に並べる（7A は3階の列、NICU は4階の列）。階のわからない病棟があるときは、順番に横へ並べる
+  const wards = area('ward'), fl = wards.map(boardFloor), cols = fl.filter((f, i) => fl.indexOf(f) === i), byCol = cols.length <= 6 && cols.indexOf('') < 0;
+  const cell = i => byCol ? ' style="--c:' + (cols.indexOf(fl[i]) + 1) + ';--r:' + fl.slice(0, i + 1).filter(f => f === fl[i]).length + ';"' : '';
   const tray = BD.tags.filter(t => !t.name && !t.place), anyTray = BD.tags.some(t => !t.place);
   document.getElementById('bd-board').className = (BD.canEdit ? 'edit' : '') + (BD_SEL ? ' pick' : '');
   document.getElementById('bd-board').innerHTML =
-    '<div class="bd-mid"><div class="bd-l">' + central + row('left') + '</div>' +
+    '<div class="bd-mid"><div class="bd-l">' + row('left') + central + '</div>' +
     '<div class="bd-l">' + (area('top').length || team ? '<div class="bd-row">' + boxes('top') + team + '</div>' : '') +
-    '<div class="bd-ward"><span class="bd-lb">' + esc(BD.areas.ward) + '</span><div class="bd-wg">' +
-    area('ward').map(p => '<div class="bd-w" data-p="' + esc(p.id) + '"><span class="lb">' + esc(p.name) + phone(p) + '</span><div class="bd-ms">' +
+    '<div class="bd-ward"><span class="bd-lb">' + esc(BD.areas.ward) + '</span><div class="bd-wg' + (byCol ? ' col" style="grid-template-columns:repeat(' + cols.length + ', minmax(0, 1fr));' : '') + '">' +
+    wards.map((p, i) => '<div class="bd-w" data-p="' + esc(p.id) + '"' + cell(i) + '><span class="lb">' + esc(p.name) + phone(p) + '</span><div class="bd-ms">' +
       (mags(p.id) || vac(p)) + '</div></div>').join('') + '</div>' +
     (anyTray ? '<div class="bd-tray" data-tray="1"><span class="hint">札の置き場</span>' + tray.map(boardTagHtml).join('') + '</div>' : '') + '</div></div></div>' +
     '<div class="bd-row">' + ['x_ake', 'x_iri', 'x_furi', 'x_yu', 'x_out', 'x_etc'].map(id => auto(id, id === 'x_out' || id === 'x_etc' ? 'out' : '')).join('') + '</div>';
@@ -756,7 +761,7 @@ function renderBoardSet() {
   const btn = (a, i, t) => '<button class="btn btn-gray btn-sm" data-a="' + a + '" data-i="' + i + '">' + t + '</button>';
   let h = '<h3 class="st">配置表を開ける人</h3><select data-k="viewBy" style="max-width:320px;">' + Object.keys(BS.view).map(k => opt(k, BS.view[k], c.viewBy)).join('') + '</select>' +
     '<h3 class="st">配置表を動かせる人</h3><select data-k="editBy" style="max-width:320px;">' + Object.keys(BS.edit).map(k => opt(k, BS.edit[k], c.editBy)).join('') + '</select>';
-  h += '<h3 class="st">場所と内線番号</h3><p class="hint">同じ枠の中では、上から順に並びます。「兼任の組」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら名前と同じ階（3C・D なら 3階）になります。別の階と組む病棟は階の数字（7A なら 3）、決まった病棟の人が兼任するところは病棟の名前（NICU なら 4A）を入れてください。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th>兼任の組</th><th></th></tr>' +
+  h += '<h3 class="st">場所と内線番号</h3><p class="hint">同じ枠の中では、上から順に並びます。「兼任の組」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら名前と同じ階（3C・D なら 3階）になります。別の階と組む病棟は階の数字（7A なら 3）、決まった病棟の人が兼任するところは病棟の名前（NICU なら 4A）を入れてください。配置表では、同じ組の病棟が縦に並びます。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th>兼任の組</th><th></th></tr>' +
     c.places.map((p, i) => '<tr><td>' + inp('places|' + i + '|name', p.name, '', 130) + '</td><td>' + inp('places|' + i + '|phone', p.phone, '', 80) + '</td><td><select data-k="places|' + i + '|area">' +
       Object.keys(BS.areas).map(a => opt(a, BS.areas[a], p.area)).join('') + '</select></td><td>' + (p.area === 'ward' ? inp('places|' + i + '|floor', p.floor, boardFloor(p) || '階か病棟名', 80) : '') + '</td><td>' + btn('up', i, '上へ') + ' ' + btn('down', i, '下へ') + ' ' + btn('pdel', i, '消す') + '</td></tr>').join('') +
     '</table></div><p>' + btn('padd', 0, '＋ 場所を足す') + '</p>';
