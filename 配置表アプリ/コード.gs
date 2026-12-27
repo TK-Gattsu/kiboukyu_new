@@ -51,21 +51,23 @@ const HOLIDAYS = {
   '2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日',
 };
 
-// 場所の枠（area）は決まった5つ。その中の場所（病棟など）は、システム管理者が「配置表の設定」で足す・直す
-const BOARD_AREAS = { top: '上の段', left: '中の段（左）', center: 'セントラル', office: '事務', ward: '病棟課' };
+// 場所の枠（area）は決まった6つ。その中の場所（病棟など）は、システム管理者が「配置表の設定」で足す・直す。
+// central と disp を合わせて「セントラル」、team を「チーム医療」として、画面で枠で囲む
+const BOARD_AREAS = { central: 'セントラル（上の段）', disp: 'セントラル：調剤製剤課の中', left: '左の下の段', top: '右の上の段', team: 'チーム医療', ward: '病棟課' };
 // 勤務表から自動で決まる欄。x_none＝いつもの場所が決まっていない人、x_rest＝土日祝の休み
-const BOARD_AUTO = { x_ake: '明け', x_iri: '入り', x_furi: '代休', x_yu: '有休等', x_out: '出張・研修など', x_etc: '時短・その他', x_rest: '休み', x_none: '場所が決まっていない人' };
+const BOARD_AUTO = { x_ake: '明け', x_iri: '入り', x_furi: '代休', x_yu: '有休等', x_out: '出張・研修など', x_etc: '産休・育休・その他', x_rest: '休み', x_none: '場所が決まっていない人' };
 const BOARD_COLORS = ['white', 'yellow', 'yline', 'red', 'blue', 'green', 'orange'];
 const BOARD_VIEW = { sysadmin: 'システム管理者だけ（準備中・試験用）', approver: '承認者・システム管理者だけ', all: 'ログインした人はだれでも' };
 const BOARD_EDIT = { all: 'ログインした人はだれでも', approver: '承認者・システム管理者だけ' };
 // はじめの場所。内線番号はここに書かず、「配置表の設定」で入れる（このファイルは公開の場所にも置かれるため）
 const BOARD_DEFAULT = {
-  viewBy: 'sysadmin', editBy: 'all', people: {},
-  places: [['p1', '部長', 'top'], ['p2', '薬事管理課', 'top'], ['p3', 'NST', 'top'], ['p4', '外来ケモ室', 'top'], ['p5', '緩和', 'top'],
-    ['p6', '（名前を設定）', 'left'], ['p7', '支援センター', 'left'], ['p8', 'セントラル', 'center'], ['p9', '事務', 'office']]
+  v: 2, viewBy: 'sysadmin', editBy: 'all', people: {},
+  places: [['p2', '薬事管理課', 'central'], ['p8', '調剤室', 'disp'], ['p10', '注射管理室', 'disp'], ['p11', 'ミキシング', 'disp'],
+    ['p6', '（名前を設定）', 'left'], ['p7', '支援センター', 'left'], ['p9', '事務', 'left'],
+    ['p1', '部長', 'top'], ['p4', '外来ケモ室', 'top'], ['p3', 'NST', 'team'], ['p5', '緩和', 'team'], ['p12', '感染', 'team']]
     .concat(['3A', '4A', '5A', '6A', '3B', '4B', '5B', '6B', '3C・D', '4C', '5C', '6C', '7A', '4D', '5D', '6D', 'NICU'].map((n, i) => ['w' + (i + 1), n, 'ward']))
-    .map(a => ({ id: a[0], name: a[1], area: a[2], phone: '' })),
-  tags: ['NST午前', 'NST午後', 'ICT 10:00〜12:00', 'AST 14:00〜', 'APS 8:30〜10:00'].map((t, i) => ({ id: 't' + (i + 1), text: t, wd: {} })),
+    .map(a => ({ id: a[0], name: a[1], area: a[2], phone: '', floor: '' })),
+  tags: ['NST午前', 'NST午後', 'ICT 10:00〜12:00', 'AST 14:00〜', 'APS 8:30〜10:00', 'ミキシング電話番'].map((t, i) => ({ id: 't' + (i + 1), text: t, wd: {}, place: i === 5 ? 'p11' : '' })),
 };
 
 // ------------------------------------------------------------
@@ -198,13 +200,26 @@ const ACTIONS = {
       const x = who(p.name), t = String(p.text || '').trim().slice(0, 60);
       if (t) b.memo[x.name] = t; else delete b.memo[x.name];
     } else if (p.op === 'tag') {
-      if (!cfg.tags.some(t => t.id === String(p.tag))) throw new Error('その札はありません。画面を開き直してください。');
-      b.tags[String(p.tag)] = p.name ? who(p.name).name : '';
+      const t = cfg.tags.find(q => q.id === String(p.tag)), x = p.name ? who(p.name) : null;
+      if (!t) throw new Error('その札はありません。画面を開き直してください。');
+      b.tags[t.id] = x ? x.name : '';
+      if (x && t.place && x.kind === 'work') delete b.pos[x.name];   // 場所の決まった札は、その場所へ動かす
+    } else if (p.op === 'cover') {
+      // 空いた病棟の兼任。{病棟のid: 名前}、空文字は「空きのまま」、なければ画面が同じフロアの人から自動で決める（boardCovers）
+      const w = cfg.places.find(q => q.id === String(p.place) && q.area === 'ward');
+      if (!w) throw new Error('その病棟はありません。画面を開き直してください。');
+      b.cover = b.cover || {};
+      if (p.auto) delete b.cover[w.id];
+      else {
+        const x = p.name ? who(p.name) : null;
+        if (x && !x.atWork) throw new Error(x.name + 'さんは出勤ではないので、兼任にできません。');
+        b.cover[w.id] = x ? x.name : '';
+      }
     } else if (p.op === 'reset') {
       const x = who(p.name);
       delete b.pos[x.name]; delete b.memo[x.name];
     } else if (p.op === 'resetAll') {
-      b.pos = {}; b.memo = {}; b.tags = {};
+      b.pos = {}; b.memo = {}; b.tags = {}; b.cover = {};
     } else if (p.op === 'copyPrev') {
       // 前の平日の置き場所を写す。今日出勤の人だけ（休みの人は勤務表どおりのまま）
       if (view.rest) throw new Error('土日祝の配置表には、前の平日の配置を写せません。');
@@ -213,7 +228,7 @@ const ACTIONS = {
       const prev = boardBuild_(d, cfg, boardRow_(d).data), isWork = id => cfg.places.some(q => q.id === id);
       view.people.forEach(x => {
         const y = prev.people.find(q => q.name === x.name);
-        if (x.kind !== 'work' || !y || !isWork(y.place)) return;
+        if (x.kind !== 'work' || !y || !isWork(y.place) || x.tagAt || y.tagAt) return;   // 札で場所が決まった人は写さない
         if (y.place === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: y.place, k: x.kind };
       });
     } else throw new Error('不明な操作です。');
@@ -223,6 +238,9 @@ const ACTIONS = {
 
   // システム管理者: 場所・内線・スタッフのマグネット・札の設定
   boardCfgGet: { role: 'sysadmin', run: () => ({ cfg: boardCfg_(), teams: kinmuDay_(todayJst_()).teams, areas: BOARD_AREAS, edit: BOARD_EDIT, view: BOARD_VIEW }) },
+
+  // 書き出した設定のファイルを、今の形に直して返す（まだ保存はしない）
+  boardCfgRead: { role: 'sysadmin', run: (me, p) => boardUp_(p.cfg || {}) },
 
   boardCfgSave: { role: 'sysadmin', run: (me, p) => withLock_(() => {
     const cfg = boardClean_(p.cfg || {});
@@ -383,15 +401,50 @@ function boardTouch_() {
   CacheService.getScriptCache().put('board_stamp', Utilities.getUuid().slice(0, 12), SESSION_SECONDS);
 }
 function boardCfg_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('cfg');
+  const cache = CacheService.getScriptCache(), hit = cache.get('cfg2');
   if (hit) return JSON.parse(hit);
-  const c = Object.assign(JSON.parse(JSON.stringify(BOARD_DEFAULT)), docGet_('board') || {});
-  try { cache.put('cfg', JSON.stringify(c), SESSION_SECONDS); } catch (e) { /* 大きすぎるときは毎回シートから読む */ }
+  const d = docGet_('board'), c = Object.assign(JSON.parse(JSON.stringify(BOARD_DEFAULT)), d ? boardUp_(d) : {});
+  try { cache.put('cfg2', JSON.stringify(c), SESSION_SECONDS); } catch (e) { /* 大きすぎるときは毎回シートから読む */ }
+  return c;
+}
+// 前の形（v のない、枠が top・left・center・office・ward の5つ）の設定を、今の形に直す
+function boardUp_(old) {
+  if (Number(old.v) >= 2) return old;
+  const c = JSON.parse(JSON.stringify(old)), P = (Array.isArray(c.places) ? c.places : []).filter(x => x), people = c.people = c.people || {};
+  const by = name => P.find(x => x.name === name), add = (at, x) => { P.splice(at < 0 ? P.length : at, 0, Object.assign({ phone: '', floor: '' }, x)); };
+  P.forEach(x => {
+    if (x.area === 'office') x.area = 'left';
+    if (x.area === 'center') {
+      x.area = 'disp';
+      if (x.name === 'セントラル' || x.name === '調剤製剤課') x.name = '調剤室';   // id はそのままなので、いつもの場所も引き継ぐ
+    }
+    if (x.name === '薬事管理課') x.area = 'central';
+    if (x.name === '調剤室' || x.name === '注射管理室' || x.name === 'ミキシング') x.area = 'disp';
+    if (x.name === 'NST' || x.name === '緩和' || x.name === '感染') x.area = 'team';
+  });
+  const last = area => { let n = -1; P.forEach((x, i) => { if (x.area === area) n = i + 1; }); return n; };
+  if (P.length) {
+    if (!by('注射管理室')) add(last('disp'), { id: 'p10', name: '注射管理室', area: 'disp' });
+    if (!by('ミキシング')) add(last('disp'), { id: 'p11', name: 'ミキシング', area: 'disp' });
+    if (!by('感染')) add(last('team'), { id: 'p12', name: '感染', area: 'team' });
+  }
+  // マグネットに「感染 ○○○○」と書いていた人は、番号を場所のほうへ移し、いつもの場所が決まっていなければ「感染」にする
+  const inf = by('感染');
+  Object.keys(people).forEach(n => {
+    const m = String((people[n] || {}).phone || '').match(/^感染\s*(\d+)$/);
+    if (!m || !inf) return;
+    if (!inf.phone) inf.phone = m[1];
+    people[n].phone = '';
+    if (!people[n].base) people[n].base = inf.id;
+  });
+  const mix = by('ミキシング');
+  (Array.isArray(c.tags) ? c.tags : []).forEach(t => { if (t && mix && !t.place && String(t.text).indexOf('ミキシング') >= 0) t.place = mix.id; });
+  c.places = P; c.v = 2;
   return c;
 }
 function boardPutCfg_(cfg) {
   docPut_('board', cfg);
-  CacheService.getScriptCache().remove('cfg');
+  CacheService.getScriptCache().remove('cfg2');
   boardTouch_();
 }
 function boardCanEdit_(me, cfg) { return cfg.editBy === 'all' || hasRole_(me, 'approver') || hasRole_(me, 'sysadmin'); }
@@ -418,20 +471,26 @@ function boardKind_(mk, rest) {
 }
 function boardBuild_(date, cfg, b) {
   const day = kinmuDay_(date), rest = day.rest, dw = String(dowOf_(date)), ids = new Set(cfg.places.map(x => x.id));
-  const central = (cfg.places.find(x => x.area === 'center') || {}).id || 'x_none';
+  const central = (cfg.places.find(x => x.area === 'disp') || cfg.places.find(x => x.area === 'central') || {}).id || 'x_none';
   const pos = b.pos || {}, memo = b.memo || {}, tset = b.tags || {}, people = [], seen = {};
+  // 札（NSTなど）を付ける人: その日に付けた人、なければ曜日ごとの担当。場所の決まった札（ミキシング電話番）は、付けた人の置き場所も決める
+  const owner = {}, tagAt = {};
+  cfg.tags.forEach(t => {
+    const n = owner[t.id] = has_(tset, t.id) ? tset[t.id] : rest ? '' : (t.wd || {})[dw] || '';
+    if (n && t.place && ids.has(t.place) && !has_(tagAt, n)) tagAt[n] = t.place;
+  });
   day.teams.forEach(t => (t[1] || []).forEach(name => {
     if (seen[name]) return;
     seen[name] = 1;
     const mk = day.marks[name] || '', pc = cfg.people[name] || {};
     const leaveTo = day.leaves[name] || '';   // 長期休暇の最後の日
-    const kind = leaveTo ? 'x_yu' : boardKind_(mk, rest);
+    const kind = leaveTo ? 'x_etc' : boardKind_(mk, rest), tp = kind === 'work' && has_(tagAt, name) ? tagAt[name] : '';
     const usual = (pc.wd || {})[dw] || pc.base || '';
-    // 土日祝の日直は、いつもの場所ではなくセントラルに置く
-    const auto = kind !== 'work' ? kind : rest ? central : ids.has(usual) || usual === 'x_etc' ? usual : 'x_none';
+    // 土日祝の日直は、いつもの場所ではなくセントラル（調剤製剤課のはじめの場所）に置く
+    const auto = kind !== 'work' ? kind : tp ? tp : rest ? central : ids.has(usual) || usual === 'x_etc' ? usual : 'x_none';
     const m = pos[name], ok = m && m.k === kind && (ids.has(m.p) || has_(BOARD_AUTO, m.p));
-    const place = ok ? m.p : auto, atWork = ids.has(place) || place === 'x_etc' || place === 'x_none';
-    const o = { name: name, team: String(t[0]), kind: kind, auto: auto, place: place, moved: place !== auto, memo: memo[name] || '',
+    const place = ok ? m.p : auto, atWork = ids.has(place) || place === 'x_none' || (place === 'x_etc' && kind === 'work');
+    const o = { name: name, team: String(t[0]), kind: kind, auto: auto, place: place, tagAt: tp, atWork: atWork, moved: place !== auto, memo: memo[name] || '',
       color: pc.color || 'white', phone: pc.phone || '', hours: pc.hours || '', duty: mk === '○' ? '日直' : mk === '残' ? '残り当番' : '', off: '', until: '', diff: '' };
     const h = parseHourly_(mk);
     if (h && !leaveTo) o.off = fmtClock_(h.from) + '〜' + fmtClock_(h.to) + ' 休み';
@@ -439,13 +498,10 @@ function boardBuild_(date, cfg, b) {
     if (atWork !== (kind === 'work')) o.diff = '勤務表では' + (kind === 'work' ? '出勤' : '「' + BOARD_AUTO[kind] + '」');
     people.push(o);
   }));
-  // 札（NSTなど）: その日に付けた人、なければ曜日ごとの担当。担当が休みのときは外して、だれが休みかを知らせる
+  // 札の担当が休みのときは外して、だれが休みかを知らせる
   const tags = cfg.tags.map(t => {
-    const manual = has_(tset, t.id);
-    const n = manual ? tset[t.id] : rest ? '' : (t.wd || {})[dw] || '';
-    const x = people.find(q => q.name === n);
-    const here = x && (ids.has(x.place) || x.place === 'x_etc' || x.place === 'x_none');
-    return { id: t.id, text: t.text, name: here ? n : '', away: x && !here ? n : '' };
+    const n = owner[t.id], x = people.find(q => q.name === n), here = x && x.atWork;
+    return { id: t.id, text: t.text, place: ids.has(t.place) ? t.place : '', name: here ? n : '', away: x && !here ? n : '' };
   });
   return { day: day, rest: rest, people: people, tags: tags };
 }
@@ -455,15 +511,16 @@ function boardView_(me, date) {
   return { stamp: own + '.' + v.day.ver, readAt: v.day.readAt, date: date, today: today, dow: dowOf_(date), rest: v.rest, holiday: v.day.holiday,
     schedule: v.day.label ? { label: v.day.label, provisional: v.day.provisional } : null,
     canEdit: date >= today && boardCanEdit_(me, cfg), canSetup: hasRole_(me, 'sysadmin'),
-    areas: BOARD_AREAS, auto: BOARD_AUTO, places: cfg.places, people: v.people, tags: v.tags,
+    areas: BOARD_AREAS, auto: BOARD_AUTO, places: cfg.places, people: v.people, tags: v.tags, cover: row.data.cover || {},
     notes: (boardRow_('notes').data.list || []).filter(n => n.from <= date && date <= n.to),
     updatedAt: row.row.updatedAt || '', by: row.row.by || '' };
 }
 // 設定の確認（決まった形の項目だけを残す）
-function boardClean_(c) {
+function boardClean_(cfg) {
+  const c = boardUp_(cfg);
   const str = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n);
   const okId = v => /^[A-Za-z0-9]{1,16}$/.test(v);
-  const places = (Array.isArray(c.places) ? c.places : []).map(x => ({ id: str(x.id, 16), name: str(x.name, 30), area: str(x.area, 10), phone: str(x.phone, 20) }));
+  const places = (Array.isArray(c.places) ? c.places : []).map(x => ({ id: str(x.id, 16), name: str(x.name, 30), area: str(x.area, 10), phone: str(x.phone, 20), floor: str(x.floor, 10) }));
   if (!places.length || places.length > 80) throw new Error('場所は1〜80か所にしてください。');
   places.forEach(x => { if (!x.name) throw new Error('名前のない場所があります。'); if (!okId(x.id) || !has_(BOARD_AREAS, x.area)) throw new Error('場所「' + x.name + '」の設定が正しくありません。'); });
   const ids = new Set(places.map(x => x.id));
@@ -476,9 +533,9 @@ function boardClean_(c) {
     people[str(n, 30)] = { color: BOARD_COLORS.indexOf(x.color) >= 0 ? x.color : 'white', phone: str(x.phone, 20), hours: str(x.hours, 20),
       base: okPlace(base) ? base : '', wd: wdOf(x.wd, okPlace) };
   });
-  const tags = (Array.isArray(c.tags) ? c.tags : []).slice(0, 60).map(t => ({ id: str(t.id, 16), text: str(t.text, 30), wd: wdOf(t.wd, () => true) })).filter(t => t.text && okId(t.id));
+  const tags = (Array.isArray(c.tags) ? c.tags : []).slice(0, 60).map(t => ({ id: str(t.id, 16), text: str(t.text, 30), wd: wdOf(t.wd, () => true), place: ids.has(str(t.place, 16)) ? str(t.place, 16) : '' })).filter(t => t.text && okId(t.id));
   if (new Set(tags.map(t => t.id)).size !== tags.length) throw new Error('同じ番号の札があります。設定を開き直してください。');
-  return { viewBy: has_(BOARD_VIEW, c.viewBy) ? c.viewBy : 'sysadmin', editBy: has_(BOARD_EDIT, c.editBy) ? c.editBy : 'all', places: places, people: people, tags: tags };
+  return { v: 2, viewBy: has_(BOARD_VIEW, c.viewBy) ? c.viewBy : 'sysadmin', editBy: has_(BOARD_EDIT, c.editBy) ? c.editBy : 'all', places: places, people: people, tags: tags };
 }
 
 // ---- 日付・時間休の記号 ----

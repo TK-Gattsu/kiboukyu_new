@@ -82,9 +82,21 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 .bd-bar input[type=date] { width: auto; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; font-family: inherit; }
 #bd-board { --fs: clamp(12px, 1.05vw, 26px); font-size: var(--fs); background: #1D55A5; border: .25em solid #1D55A5; border-radius: 6px; display: flex; flex-direction: column; gap: .3em; }
 .bd-row { display: flex; gap: .3em; align-items: stretch; }
+/* 「セントラル」「チーム医療」の枠 */
+.bd-fr { border-radius: 4px; padding: 0 .3em .3em; display: flex; flex-direction: column; min-width: 0; }
+.bd-fr > .ft { color: white; font-weight: bold; padding: .15em .3em .2em; line-height: 1.25; letter-spacing: .06em; }
+.bd-fr.cen { background: #C2410C; flex: 1; gap: .3em; }
+.bd-fr.cen > .ft { margin-bottom: -.3em; }
+.bd-fr.team { background: #7A3E9D; }
+.bd-fr.team .bd-row { flex: 1; }
+.bd-disp { background: white; flex: 1; border-radius: 2px; display: flex; flex-direction: column; }
+.bd-disp > .bd-lb { align-self: flex-start; }
+.bd-sub { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: .3em; border-top: 1px solid #B8C0CA; }
+.bd-sub .bd-p { border-radius: 0; border-left: 2px solid #B8C0CA; padding-bottom: .6em; }
+.bd-sub .bd-p:first-child { border-left: none; }
+.bd-sub .bd-lb { background: #FFF5A8; }
 .bd-mid { display: grid; grid-template-columns: 46fr 54fr; gap: .3em; }
 .bd-l { display: flex; flex-direction: column; gap: .3em; min-width: 0; }
-.bd-l .bd-row.grow { flex: 1; }
 .bd-p { background: white; flex: 1; min-width: 0; min-height: 5.4em; padding: 0 .3em .4em 0; display: flex; flex-direction: column; gap: .4em; border-radius: 2px; }
 .bd-p .hd { display: flex; align-items: flex-start; gap: .4em; }
 .bd-lb { background: #FFE600; color: #222; font-weight: bold; padding: .15em .5em; line-height: 1.25; }
@@ -92,14 +104,21 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 .bd-p.auto .bd-lb { background: #0B7A5B; color: white; }
 .bd-p.out .bd-lb { background: #5A6472; color: white; }
 .bd-ms { display: flex; flex-wrap: wrap; gap: .45em .5em; padding-left: .4em; align-items: flex-start; }
-.bd-ward { background: white; padding: 0 .4em .4em; border-radius: 2px; }
+.bd-ward { flex: 1; background: white; padding: 0 .4em .4em; border-radius: 2px; }
 .bd-ward > .bd-lb { display: inline-block; margin-left: -.4em; }
 .bd-wg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5em; margin-top: .5em; }
 .bd-w { display: flex; gap: .3em; min-height: 3.9em; align-items: flex-start; border-radius: 4px; padding: .15em; }
 .bd-w .lb { background: #E08A7E; font-weight: bold; padding: .25em .3em; text-align: center; min-width: 2.9em; line-height: 1.2; border-radius: 2px; flex-shrink: 0; }
 .bd-w .lb small { color: #4A0E08; }
 .bd-w .bd-ms { padding-left: 0; gap: .3em; min-width: 0; }
-.bd-w .vac { color: #9AA3AE; border: 1px dashed #B8C0CA; border-radius: 4px; font-size: .8em; padding: .2em .5em; margin-top: .2em; }
+.bd-w .vac { color: #9AA3AE; border: 1px dashed #B8C0CA; border-radius: 4px; font-size: .8em; padding: .2em .5em; margin-top: .2em; line-height: 1.35; }
+.bd-w .vac.cv { color: #1F4E79; border: 1px solid #1F4E79; background: #EAF2FA; font-weight: bold; }
+.bd-w .vac.cv.auto { border-style: dashed; background: white; }
+.bd-w .vac.ng { color: var(--red); border-color: var(--red); background: var(--red-light); font-weight: bold; }
+.bd-w .vac small { display: block; font-weight: normal; font-size: .85em; }
+.bd-w .vac.sel { outline: .2em solid var(--orange); outline-offset: .08em; }
+#bd-board.edit .bd-w .vac { cursor: pointer; }
+.bd-m .sb.cov { background: #EAF2FA; color: #1F4E79; font-weight: bold; }
 .bd-m { position: relative; display: inline-block; text-align: center; border: 1px solid #A9B0B8; border-radius: 3px; background: white; color: #111; font: inherit; padding: 0; box-shadow: .07em .1em .2em rgba(0,0,0,.3); max-width: 13em; line-height: 1.25; overflow: hidden; }
 #bd-board.edit .bd-m, #bd-board.edit .bd-t { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .bd-m .nm { display: block; font-weight: bold; padding: .22em .6em; white-space: nowrap; font-size: 1.1em; }
@@ -150,6 +169,9 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
   #bd-board { --fs: 14px; }
   .bd-row { flex-wrap: wrap; }
   .bd-row .bd-p { flex: 1 1 46%; }
+  .bd-row .bd-fr { flex: 1 1 100% !important; }
+  .bd-sub { grid-auto-flow: row; }
+  .bd-sub .bd-p { border-left: none; border-top: 1px solid #B8C0CA; }
   .bd-mid { grid-template-columns: minmax(0, 1fr); }
   .bd-wg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #bd-board.edit .bd-m, #bd-board.edit .bd-t { touch-action: pan-y; }
@@ -230,10 +252,13 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
         <ul>
           <li>勤務管理アプリと<b>同じID・パスワード</b>でログインします。パスワードや職員番号の変更は、勤務管理アプリで行います。</li>
           <li>その日にだれがどこにいるかをホワイトボードと同じ並びで見られます。前の日・次の日は上の「◀」「▶」や日付で切り替えます。</li>
-          <li>出勤・明け・入り・代休・有休等・出張などの欄は、<b>勤務表（確定版と、承認された勤務変更）から自動で</b>入ります。出勤の人は、決めてある「いつもの場所」に置かれます。残り当番と時間休も名前の下に出ます。勤務管理アプリでの変更は、2分ほどで反映されます（すぐに見たいときは「<b>勤務表を読み直す</b>」）。</li>
+          <li>出勤・明け・入り・代休・有休等・出張・産休・育休などの欄は、<b>勤務表（確定版と、承認された勤務変更）から自動で</b>入ります。出勤の人は、決めてある「いつもの場所」に置かれます。残り当番と時間休も名前の下に出ます。勤務管理アプリでの変更は、2分ほどで反映されます（すぐに見たいときは「<b>勤務表を読み直す</b>」）。</li>
           <li><b>動かす</b>：名前をつかんで置きたい場所へ動かします。スマホでは、名前を押してから、置きたい場所を押します。ほかの人が開いている画面にも、20秒ほどで反映されます。</li>
           <li><b>書き込む</b>：名前を押すと下に欄が出ます。「16:30〜 ミキシング」「AM健診」などを入れて「書く」を押すと、名前の下に出ます（その日だけ）。</li>
-          <li><b>札（NST・ICTなど）</b>：札をつかんで名前の上に置くか、札を押してから名前を押します。外すときは、札の置き場（病棟の下）に戻します。担当の人が休みになると、札は置き場に戻り「○○さん不在」と出ます。</li>
+          <li><b>札（NST・ICTなど）</b>：札をつかんで名前の上に置くか、札を押してから名前を押します。外すときは、札の置き場（病棟の下。ミキシング電話番は「ミキシング」の枠）に戻します。担当の人が休みになると、札は置き場に戻り「○○さん不在」と出ます。</li>
+          <li><b>ミキシング電話番</b>：この札を付けた人は、「ミキシング」に置かれます。だれにも付いていない間、札は「ミキシング」の中にあります。</li>
+          <li><b>空いた病棟の兼任</b>：平日に人のいない病棟には、同じフロアの出勤の人が自動で兼任に入ります（「兼 ○○」と「自動」）。変えるときは、そこを押して、下に出る名前から選びます。ほかの場所の人を選ぶことも、空きのままにすることもできます。同じフロアに出勤の人がいないときは、赤い「空き」になるので、押して選んでください。兼任の人の名前の下には「兼 5C」のように出ます。</li>
+          <li><b>枠</b>：薬事管理課と調剤製剤課（調剤室・注射管理室・ミキシング）が「セントラル」、NST・緩和・感染が「チーム医療」です。</li>
           <li><b>付箋</b>：「＋ 付箋」で、全員への連絡をはれます。何日まではっておくかを選べます。</li>
           <li>「前の平日の配置を写す」を押すと、前の平日の置き場所を、今日出勤の人に写します。「この日を勤務表どおりに戻す」は、その日に動かした分・書き込み・札をすべて取り消します。</li>
           <li>配置表で動かしても<b>勤務表は変わりません</b>。急な休みなどは、<b>勤務管理アプリ</b>の「勤務変更・追加の申請」から出してください（承認されると、配置表も自動で変わります）。勤務表と合わないところに置くと、赤い字で「勤務表では○○」と出ます。</li>
@@ -244,7 +269,8 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
       <h2>準備・設定<span class="lim">システム管理者だけに表示</span></h2>
         <ol>
           <li>はじめは、<b>システム管理者だけ</b>が開けます。試す人を広げるときは、「設定」の「配置表を開ける人」を変えて「保存」します。だれがシステム管理者・承認者かは、勤務管理アプリでの指名のままです。</li>
-          <li>配置表の下の「<b>設定</b>」で、場所の名前・内線番号、スタッフのマグネットの色・内線・勤務時間、札（NSTなど）を決めて「保存」します。</li>
+          <li>配置表の下の「<b>設定</b>」で、場所の名前・内線番号、スタッフのマグネットの色・内線・勤務時間、札（NSTなど）を決めて「保存」します。場所と札は「上へ」「下へ」で並べ替えられます。</li>
+          <li>病棟の「<b>フロア</b>」は、空いた病棟を兼任する人の組み合わせです。NICUや7Aのように同じ階にほかの病棟がないところは、いっしょに組む階の数字を入れておくと、自動で兼任が入ります。</li>
           <li>「いつもの場所」は、平日の配置表に戻り、全員をホワイトボードどおりに動かしてから「<b>この配置を「いつもの場所」にする</b>」を押すと、まとめて覚えられます。次の日からは、出勤の人が自動でそこに置かれます。</li>
           <li>曜日で場所が変わる人（外来ケモ室など）は、設定の表で、その曜日だけ別の場所を選びます。札も、曜日ごとの担当を決めておけます。</li>
           <li>配置表を動かせる人は、「ログインした人はだれでも」か「承認者・システム管理者だけ」から選べます。</li>
@@ -340,7 +366,7 @@ function lim(t) { return '<span class="lim">' + esc(t) + '</span>'; }
    出勤・休みはサーバーが勤務表から決める。画面は、動かした1回分ずつを送る（ほかの人の操作を消さないように）
    ============================================================ */
 const BD_POLL_MS = 20000;
-let BD = null, BD_DATE = '', BD_SEL = null;    // BD_DATE が空なら「今日」（日付が変わると自動で次の日になる）／BD_SEL は {n: 名前} か {t: 札のid}
+let BD = null, BD_DATE = '', BD_SEL = null;    // BD_DATE が空なら「今日」（日付が変わると自動で次の日になる）／BD_SEL は {n: 名前} か {t: 札のid} か {c: 兼任を選ぶ病棟のid}
 let BD_NOTE = false;    // 付箋を書いている間は、読み直しても下の欄をそのままにする
 let BD_TIMER = null, BD_WAIT = 0, BD_POLLING = false, BD_COUNT = 0, BD_DRAG = null, BD_Q = Promise.resolve();
 async function openBoard(fresh) {
@@ -408,7 +434,36 @@ function boardTag(id, n) {
   const t = BD.tags.find(q => q.id === id);
   BD_SEL = null;
   if (!t || t.name === n) { renderBoard(); return; }
-  boardDo('tag', { tag: id, name: n }, () => { t.name = n; t.away = ''; });
+  const x = BD.people.find(q => q.name === n);
+  boardDo('tag', { tag: id, name: n }, () => { t.name = n; t.away = ''; if (x && t.place && x.kind === 'work') x.place = t.place; });
+}
+/* ---- 空いた病棟の兼任 ---- */
+// 同じフロア＝設定の「フロア」、空欄なら病棟の名前のはじめの数字（3C・D → 3）
+function boardFloor(p) { return String(p.floor || (String(p.name).normalize('NFKC').match(/^[0-9]+/) || [''])[0]).normalize('NFKC'); }
+function boardFloorPeople(w) {
+  const f = boardFloor(w);
+  if (!f) return [];
+  const list = [];
+  BD.places.filter(p => p.area === 'ward' && p.id !== w.id && boardFloor(p) === f).forEach(p => BD.people.filter(x => x.place === p.id).forEach(x => list.push(x)));
+  return list;
+}
+// {病棟のid: {name, auto}}。選んだ人が出勤でなくなったら自動に戻る。自動は、時間休のない人・兼任の少ない人から
+function boardCovers() {
+  const res = {}, load = {}, saved = BD.cover || {};
+  if (BD.rest) return res;
+  const vac = BD.places.filter(p => p.area === 'ward' && !BD.people.some(x => x.place === p.id));
+  const put = (p, n, auto) => { res[p.id] = { name: n, auto: auto }; if (n) load[n] = (load[n] || 0) + 1; };
+  const works = n => BD.people.some(x => x.name === n && (x.place === 'x_none' || BD.places.some(p => p.id === x.place)));
+  vac.forEach(p => { if (Object.prototype.hasOwnProperty.call(saved, p.id) && (!saved[p.id] || works(saved[p.id]))) put(p, saved[p.id], false); });
+  vac.filter(p => !res[p.id]).forEach(p => {
+    const c = boardFloorPeople(p).map((x, i) => ({ n: x.name, v: (load[x.name] || 0) * 1000 + (x.off ? 500 : 0) + i })).sort((a, b) => a.v - b.v)[0];
+    put(p, c ? c.n : '', true);
+  });
+  return res;
+}
+function boardCover(id, n, auto) {
+  BD_SEL = null;
+  boardDo('cover', { place: id, name: n, auto: auto ? 1 : '' }, () => { BD.cover = Object.assign({}, BD.cover); if (auto) delete BD.cover[id]; else BD.cover[id] = n; });
 }
 
 /* ---- 表示 ---- */
@@ -416,14 +471,17 @@ function boardTagHtml(t) {
   return '<span class="bd-t' + (BD_SEL && BD_SEL.t === t.id ? ' sel' : '') + '" data-t="' + esc(t.id) + '">' + esc(t.text) +
     (t.away ? ' <span class="aw">（' + esc(t.away) + 'さん不在）</span>' : '') + '</span>';
 }
+let BD_COVERS = {};
 function boardMag(x) {
+  const cov = BD.places.filter(p => (BD_COVERS[p.id] || {}).name === x.name).map(p => p.name).join('・');
   const sb = (cls, t) => t ? '<span class="sb ' + cls + '">' + esc(t) + '</span>' : '';
   return '<span class="bd-m c-' + esc(x.color) + (x.name === ME.name ? ' me' : '') + (BD_SEL && BD_SEL.n === x.name ? ' sel' : '') + '" data-n="' + esc(x.name) + '">' +
-    '<span class="nm">' + esc(x.name) + '</span>' + sb('ph', x.phone) + sb('', x.hours) + sb('zan', x.duty) + sb('off', x.off) + sb('', x.until) +
+    '<span class="nm">' + esc(x.name) + '</span>' + sb('ph', x.phone) + sb('', x.hours) + sb('zan', x.duty) + sb('off', x.off) + sb('', x.until) + sb('cov', cov ? '兼 ' + cov : '') +
     BD.tags.filter(t => t.name === x.name).map(boardTagHtml).join('') + sb('memo', x.memo) + sb('diff', x.diff) + '</span>';
 }
 function renderBoard() {
   if (!BD || CUR_VIEW !== 'board') return;
+  BD_COVERS = boardCovers();
   const at = id => BD.people.filter(x => x.place === id), mags = id => at(id).map(boardMag).join('');
   const inp = document.getElementById('bd-memo'), typing = inp && document.activeElement === inp ? { n: inp.dataset.for, v: inp.value } : null;
   // 上のバー
@@ -460,18 +518,30 @@ function renderBoard() {
     '<div class="bd-ms" style="margin-top:6px; font-size:14px;">' + none + '</div></div>' : '';
   // 盤面
   const phone = p => p.phone ? '<small>' + esc(p.phone) + '</small>' : '';
-  const box = (p, cls) => '<div class="bd-p ' + (cls || '') + '" data-p="' + esc(p.id) + '"><div class="hd"><span class="bd-lb">' + esc(p.name) + phone(p) + '</span></div><div class="bd-ms">' + mags(p.id) + '</div></div>';
+  // 場所の決まった札（ミキシング電話番）は、だれにも付いていない間、その場所の中に置く
+  const own = id => BD.tags.filter(t => t.place === id);
+  const box = (p, cls) => '<div class="bd-p ' + (cls || '') + '" data-p="' + esc(p.id) + '"' + (own(p.id).length ? ' data-tray="1"' : '') + '><div class="hd"><span class="bd-lb">' + esc(p.name) + phone(p) + '</span></div><div class="bd-ms">' + mags(p.id) + own(p.id).filter(t => !t.name).map(boardTagHtml).join('') + '</div></div>';
   const area = a => BD.places.filter(p => p.area === a), row = (a, cls) => area(a).length ? '<div class="bd-row ' + (cls || '') + '">' + area(a).map(p => box(p)).join('') + '</div>' : '';
   const auto = (id, cls) => box({ id: id, name: BD.auto[id], phone: '' }, 'auto ' + (cls || ''));
-  const col = a => '<div class="bd-l" style="flex:' + (a === 'center' ? 3 : 1) + ';">' + area(a).map(p => box(p)).join('') + '</div>';
-  const tray = BD.tags.filter(t => !t.name);
+  const boxes = a => area(a).map(p => box(p)).join('');
+  const central = area('central').length || area('disp').length ? '<div class="bd-fr cen"><div class="ft">セントラル</div>' + row('central') +
+    (area('disp').length ? '<div class="bd-disp"><span class="bd-lb">調剤製剤課</span><div class="bd-sub">' + boxes('disp') + '</div></div>' : '') + '</div>' : '';
+  const team = area('team').length ? '<div class="bd-fr team" style="flex:' + area('team').length + ' 1 0;"><div class="ft">チーム医療</div>' + row('team') + '</div>' : '';
+  const vac = p => {
+    const c = BD_COVERS[p.id], sel = BD_SEL && BD_SEL.c === p.id ? ' sel' : '';
+    if (!c) return '';
+    if (c.name) return '<span class="vac cv' + (c.auto ? ' auto' : '') + sel + '" data-cv="' + esc(p.id) + '">兼 ' + esc(c.name) + (c.auto ? '<small>自動</small>' : '') + '</span>';
+    return '<span class="vac' + (c.auto ? ' ng' : '') + sel + '" data-cv="' + esc(p.id) + '">空き' + (c.auto && BD.canEdit ? '<small>兼任を選ぶ</small>' : '') + '</span>';
+  };
+  const tray = BD.tags.filter(t => !t.name && !t.place), anyTray = BD.tags.some(t => !t.place);
   document.getElementById('bd-board').className = (BD.canEdit ? 'edit' : '') + (BD_SEL ? ' pick' : '');
-  document.getElementById('bd-board').innerHTML = row('top') +
-    '<div class="bd-mid"><div class="bd-l">' + row('left') + '<div class="bd-row grow">' + ['center', 'office'].filter(a => area(a).length).map(col).join('') + '</div></div>' +
+  document.getElementById('bd-board').innerHTML =
+    '<div class="bd-mid"><div class="bd-l">' + central + row('left') + '</div>' +
+    '<div class="bd-l">' + (area('top').length || team ? '<div class="bd-row">' + boxes('top') + team + '</div>' : '') +
     '<div class="bd-ward"><span class="bd-lb">' + esc(BD.areas.ward) + '</span><div class="bd-wg">' +
     area('ward').map(p => '<div class="bd-w" data-p="' + esc(p.id) + '"><span class="lb">' + esc(p.name) + phone(p) + '</span><div class="bd-ms">' +
-      (mags(p.id) || (BD.rest ? '' : '<span class="vac">空き</span>')) + '</div></div>').join('') + '</div>' +
-    (BD.tags.length ? '<div class="bd-tray" data-tray="1"><span class="hint">札の置き場</span>' + tray.map(boardTagHtml).join('') + '</div>' : '') + '</div></div>' +
+      (mags(p.id) || vac(p)) + '</div></div>').join('') + '</div>' +
+    (anyTray ? '<div class="bd-tray" data-tray="1"><span class="hint">札の置き場</span>' + tray.map(boardTagHtml).join('') + '</div>' : '') + '</div></div></div>' +
     '<div class="bd-row">' + ['x_ake', 'x_iri', 'x_furi', 'x_yu', 'x_out', 'x_etc'].map(id => auto(id, id === 'x_out' || id === 'x_etc' ? 'out' : '')).join('') + '</div>';
   // 土日祝の休みの人
   const rest = at('x_rest'), rs = document.getElementById('bd-rest');
@@ -502,6 +572,8 @@ function renderBoardPanel(typing) {
   if (BD_SEL) BD_NOTE = false;
   if (BD_NOTE) return;
   const x = BD_SEL && BD_SEL.n ? BD.people.find(q => q.name === BD_SEL.n) : null, t = BD_SEL && BD_SEL.t ? BD.tags.find(q => q.id === BD_SEL.t) : null;
+  const cw = BD_SEL && BD_SEL.c && BD_COVERS[BD_SEL.c] ? BD.places.find(q => q.id === BD_SEL.c) : null;
+  if (cw) { boardCoverPanel(el, cw); return; }
   if (!x && !t) { BD_SEL = null; el.style.display = 'none'; el.innerHTML = ''; return; }
   const close = '<button class="btn btn-gray btn-sm" data-c="close" style="margin-left:auto;">閉じる</button>';
   el.innerHTML = '<div class="in">' + (x
@@ -529,6 +601,24 @@ function renderBoardPanel(typing) {
     inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) memo(); };
     if (typing && typing.n === x.name) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   }
+}
+// 空いた病棟を兼任する人を選ぶ欄
+function boardCoverPanel(el, w) {
+  const cur = BD_COVERS[w.id], fl = boardFloorPeople(w), saved = Object.prototype.hasOwnProperty.call(BD.cover || {}, w.id);
+  const others = BD.people.filter(x => fl.indexOf(x) < 0 && (x.place === 'x_none' || BD.places.some(p => p.id === x.place)));
+  el.innerHTML = '<div class="in"><b style="font-size:16px;">' + esc(w.name) + 'の兼任</b><span>' + (fl.length ? '同じフロアで出勤の人から選んでください。' : '同じフロアに出勤の人がいません。ほかの場所の人から選んでください。') + '</span>' +
+    fl.map(x => '<button class="btn btn-sm' + (x.name === cur.name && !cur.auto ? ' btn-green' : '') + '" data-cn="' + esc(x.name) + '">' + esc(x.name) + '（' + esc(boardPlaceName(x.place)) + (x.off ? '・時間休' : '') + '）</button>').join('') +
+    '<select id="bd-cv-other" aria-label="ほかの場所の人" style="width:auto; max-width:230px;"><option value="">ほかの場所の人…</option>' +
+    others.map(x => '<option value="' + esc(x.name) + '"' + (x.name === cur.name ? ' selected' : '') + '>' + esc(x.name) + '（' + esc(boardPlaceName(x.place)) + '）</option>').join('') + '</select>' +
+    (cur.name || cur.auto ? '<button class="btn btn-gray btn-sm" data-c="none">空きのままにする</button>' : '') +
+    (saved ? '<button class="btn btn-gray btn-sm" data-c="auto">自動に戻す</button>' : '') +
+    '<button class="btn btn-gray btn-sm" data-c="close" style="margin-left:auto;">閉じる</button></div>';
+  el.style.display = 'block';
+  el.querySelectorAll('[data-cn]').forEach(b => { b.onclick = () => boardCover(w.id, b.dataset.cn); });
+  document.getElementById('bd-cv-other').onchange = e => { if (e.target.value) boardCover(w.id, e.target.value); };
+  el.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => {
+    if (b.dataset.c === 'close') { BD_SEL = null; renderBoard(); } else boardCover(w.id, '', b.dataset.c === 'auto');
+  }; });
 }
 async function boardAct(a) {
   if (a === 'full') { boardFull(!document.body.classList.contains('bd-full')); renderBoard(); }
@@ -572,7 +662,14 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 
 /* ---- 動かす（マウス・指の両方。6px 動いたらつかんだことにし、動かなければ「押した」とみなす）---- */
 function boardClick(target) {
-  const tg = target.closest('[data-t]'), mg = target.closest('[data-n]'), pl = target.closest('[data-p]'), tr = target.closest('[data-tray]');
+  const tg = target.closest('[data-t]'), mg = target.closest('[data-n]'), pl = target.closest('[data-p]'), tr = target.closest('[data-tray]'), cv = target.closest('[data-cv]');
+  if (BD_SEL && BD_SEL.c && mg) {   // 兼任を選んでいるときは、名前を押しても決められる
+    const x = BD.people.find(q => q.name === mg.dataset.n);
+    if (x && (x.place === 'x_none' || BD.places.some(p => p.id === x.place))) boardCover(BD_SEL.c, x.name);
+    else boardMsg(mg.dataset.n + 'さんは出勤ではないので、兼任にできません。');
+    return;
+  }
+  if (cv && !(BD_SEL && BD_SEL.n)) { BD_SEL = BD_SEL && BD_SEL.c === cv.dataset.cv ? null : { c: cv.dataset.cv }; renderBoard(); return; }
   if (BD_SEL && BD_SEL.t && mg) { boardTag(BD_SEL.t, mg.dataset.n); return; }
   if (BD_SEL && BD_SEL.t && tr && !tg) { boardTag(BD_SEL.t, ''); return; }
   if (tg) { BD_SEL = BD_SEL && BD_SEL.t === tg.dataset.t ? null : { t: tg.dataset.t }; renderBoard(); return; }
@@ -646,14 +743,14 @@ function bsNewId(list, head) { let i = 1; while (list.some(x => x.id === head + 
 function renderBoardSet() {
   const c = BS.cfg, opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>';
   const inp = (path, v, ph, w) => '<input type="text" data-k="' + esc(path) + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" style="' + (w ? 'min-width:' + w + 'px;' : '') + '">';
-  const places = (cur, empty) => opt('', empty, cur || '') + c.places.map(p => opt(p.id, p.name, cur)).join('') + opt('x_etc', '時短・その他', cur);
+  const places = (cur, empty) => opt('', empty, cur || '') + c.places.map(p => opt(p.id, p.name, cur)).join('') + opt('x_etc', '産休・育休・その他', cur);
   const names = [].concat.apply([], BS.teams.map(t => t[1])), wds = [1, 2, 3, 4, 5];
   const btn = (a, i, t) => '<button class="btn btn-gray btn-sm" data-a="' + a + '" data-i="' + i + '">' + t + '</button>';
   let h = '<h3 class="st">配置表を開ける人</h3><select data-k="viewBy" style="max-width:320px;">' + Object.keys(BS.view).map(k => opt(k, BS.view[k], c.viewBy)).join('') + '</select>' +
     '<h3 class="st">配置表を動かせる人</h3><select data-k="editBy" style="max-width:320px;">' + Object.keys(BS.edit).map(k => opt(k, BS.edit[k], c.editBy)).join('') + '</select>';
-  h += '<h3 class="st">場所と内線番号</h3><p class="hint">上から順に並びます。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th></th></tr>' +
+  h += '<h3 class="st">場所と内線番号</h3><p class="hint">同じ枠の中では、上から順に並びます。「フロア」は、空いた病棟を兼任する人を選ぶときの組み合わせです。空欄なら名前のはじめの数字（3C・D なら 3）を使います。NICUのように数字のない病棟は、いっしょに組む階の数字を入れてください。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th>フロア</th><th></th></tr>' +
     c.places.map((p, i) => '<tr><td>' + inp('places|' + i + '|name', p.name, '', 130) + '</td><td>' + inp('places|' + i + '|phone', p.phone, '', 80) + '</td><td><select data-k="places|' + i + '|area">' +
-      Object.keys(BS.areas).map(a => opt(a, BS.areas[a], p.area)).join('') + '</select></td><td>' + btn('up', i, '上へ') + ' ' + btn('down', i, '下へ') + ' ' + btn('pdel', i, '消す') + '</td></tr>').join('') +
+      Object.keys(BS.areas).map(a => opt(a, BS.areas[a], p.area)).join('') + '</select></td><td>' + (p.area === 'ward' ? inp('places|' + i + '|floor', p.floor, boardFloor(p) || '数字を入れる', 60) : '') + '</td><td>' + btn('up', i, '上へ') + ' ' + btn('down', i, '下へ') + ' ' + btn('pdel', i, '消す') + '</td></tr>').join('') +
     '</table></div><p>' + btn('padd', 0, '＋ 場所を足す') + '</p>';
   h += '<h3 class="st">スタッフのマグネットと、いつもの場所</h3><p class="hint">曜日の欄は、その曜日だけ別の場所になるときに選びます（空欄なら「いつもの場所」）。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>色</th><th>内線番号</th><th>勤務時間</th><th>いつもの場所</th>' +
     wds.map(d => '<th>' + YOBI[d] + '</th>').join('') + '</tr>' +
@@ -662,9 +759,10 @@ function renderBoardSet() {
       return '<tr><td><b>' + esc(n) + '</b></td><td><select data-k="' + esc(k) + 'color">' + Object.keys(BS_COLORS).map(v => opt(v, BS_COLORS[v], x.color || 'white')).join('') + '</select></td><td>' + inp(k + 'phone', x.phone) + '</td><td>' + inp(k + 'hours', x.hours, '8:45〜16:00', 100) +
         '</td><td><select data-k="' + esc(k) + 'base">' + places(x.base, '（決めない）') + '</select></td>' + wds.map(d => '<td><select data-k="' + esc(k) + 'wd|' + d + '">' + places((x.wd || {})[d], '') + '</select></td>').join('') + '</tr>';
     }).join('')).join('') + '</table></div>';
-  h += '<h3 class="st">札（NST・ICTなど）</h3><p class="hint">曜日ごとの担当を決めておくと、その人が出勤の日は自動で付きます。</p><div class="scroll"><table class="bs"><tr><th>札の文字</th>' + wds.map(d => '<th>' + YOBI[d] + '</th>').join('') + '<th></th></tr>' +
+  h += '<h3 class="st">札（NST・ICTなど）</h3><p class="hint">曜日ごとの担当を決めておくと、その人が出勤の日は自動で付きます。「付けた人の場所」を選んだ札は、付けた人をその場所へ動かします（ミキシング電話番など）。</p><div class="scroll"><table class="bs"><tr><th>札の文字</th>' + wds.map(d => '<th>' + YOBI[d] + '</th>').join('') + '<th>付けた人の場所</th><th></th></tr>' +
     c.tags.map((t, i) => '<tr><td>' + inp('tags|' + i + '|text', t.text, '', 150) + '</td>' + wds.map(d => { const cur = (t.wd || {})[d] || ''; return '<td><select data-k="tags|' + i + '|wd|' + d + '">' + opt('', '', cur) +
-      (cur && names.indexOf(cur) < 0 ? opt(cur, cur + '（名簿にいない）', cur) : '') + names.map(n => opt(n, n, cur)).join('') + '</select></td>'; }).join('') + '<td>' + btn('tdel', i, '消す') + '</td></tr>').join('') +
+      (cur && names.indexOf(cur) < 0 ? opt(cur, cur + '（名簿にいない）', cur) : '') + names.map(n => opt(n, n, cur)).join('') + '</select></td>'; }).join('') + '<td><select data-k="tags|' + i + '|place">' + opt('', '（変えない）', t.place || '') + c.places.map(p => opt(p.id, p.name, t.place)).join('') +
+      '</select></td><td>' + btn('tup', i, '上へ') + ' ' + btn('tdown', i, '下へ') + ' ' + btn('tdel', i, '消す') + '</td></tr>').join('') +
     '</table></div><p>' + btn('tadd', 0, '＋ 札を足す') + '</p>';
   const el = document.getElementById('bs-body'), tops = Array.from(el.querySelectorAll('.scroll')).map(x => x.scrollTop);
   el.innerHTML = h;
@@ -677,16 +775,18 @@ function renderBoardSet() {
     k.forEach(x => { o = o[x] = o[x] || {}; });
     o[last] = f.value.trim();
     bsDirty();
-    if (k[0] === 'places' && last === 'name') renderBoardSet();   // 場所の名前は、下の選択肢にも出す
+    if (k[0] === 'places' && last !== 'phone' && last !== 'floor') renderBoardSet();   // 場所の名前は、下の選択肢にも出す
   }; });
   el.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => {
-    const a = b.dataset.a, i = Number(b.dataset.i), P = c.places;
+    const a = b.dataset.a, i = Number(b.dataset.i), P = c.places, T = c.tags;
     if (a === 'up' && i > 0) P.splice(i - 1, 0, P.splice(i, 1)[0]);
     if (a === 'down' && i < P.length - 1) P.splice(i + 1, 0, P.splice(i, 1)[0]);
     if (a === 'pdel') { if (!confirm('「' + P[i].name + '」を消しますか？ ここを「いつもの場所」にしている人は、場所が決まっていない人になります。')) return; P.splice(i, 1); }
-    if (a === 'padd') P.push({ id: bsNewId(P, 'n'), name: '新しい場所', area: 'ward', phone: '' });
+    if (a === 'padd') P.push({ id: bsNewId(P, 'n'), name: '新しい場所', area: 'ward', phone: '', floor: '' });
+    if (a === 'tup' && i > 0) T.splice(i - 1, 0, T.splice(i, 1)[0]);
+    if (a === 'tdown' && i < T.length - 1) T.splice(i + 1, 0, T.splice(i, 1)[0]);
     if (a === 'tdel') c.tags.splice(i, 1);
-    if (a === 'tadd') c.tags.push({ id: bsNewId(c.tags, 'n'), text: '新しい札', wd: {} });
+    if (a === 'tadd') c.tags.push({ id: bsNewId(c.tags, 'n'), text: '新しい札', wd: {}, place: '' });
     BS.dirty = true; renderBoardSet();
   }; });
 }
@@ -708,12 +808,14 @@ function importBoardCfg(input) {
   input.value = '';
   if (!f || !BS) return;
   const rd = new FileReader();
-  rd.onload = () => {
+  rd.onload = async () => {
     let d = null;
     try { d = JSON.parse(rd.result); } catch (e) {}
     if (!d || d.kind !== 'haichi-settings' || !d.cfg || !Array.isArray(d.cfg.places) || !Array.isArray(d.cfg.tags)) { alert('配置表の設定のファイルではありません。'); return; }
     if (!confirm('今の設定を、ファイルの内容に置き換えます。よろしいですか？（「保存」を押すまでは、配置表には反映されません）')) return;
-    BS.cfg = Object.assign({}, BS.cfg, d.cfg, { people: d.cfg.people || {} });
+    let nc = null;
+    try { nc = await call('boardCfgRead', { cfg: d.cfg }); } catch (e) { alert(e.message); return; }
+    BS.cfg = Object.assign({}, BS.cfg, nc, { people: nc.people || {} });
     BS.dirty = true; renderBoardSet();
     const names = [].concat.apply([], BS.teams.map(t => t[1])), miss = Object.keys(BS.cfg.people).filter(n => names.indexOf(n) < 0);
     if (miss.length) alert('名簿にいない名前があります（配置表には出ません）：' + miss.join('、'));
