@@ -257,7 +257,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
           <li><b>書き込む</b>：名前を押すと下に欄が出ます。「16:30〜 ミキシング」「AM健診」などを入れて「書く」を押すと、名前の下に出ます（その日だけ）。</li>
           <li><b>札（NST・ICTなど）</b>：札をつかんで名前の上に置くか、札を押してから名前を押します。外すときは、札の置き場（病棟の下。ミキシング電話番は「ミキシング」の枠）に戻します。担当の人が休みになると、札は置き場に戻り「○○さん不在」と出ます。</li>
           <li><b>ミキシング電話番</b>：この札を付けた人は、「ミキシング」に置かれます。だれにも付いていない間、札は「ミキシング」の中にあります。</li>
-          <li><b>空いた病棟の兼任</b>：平日に人のいない病棟には、同じフロアの出勤の人が自動で兼任に入ります（「兼 ○○」と「自動」）。変えるときは、そこを押して、下に出る名前から選びます。ほかの場所の人を選ぶことも、空きのままにすることもできます。同じフロアに出勤の人がいないときは、赤い「空き」になるので、押して選んでください。兼任の人の名前の下には「兼 5C」のように出ます。</li>
+          <li><b>空いた病棟の兼任</b>：平日に人のいない病棟には、同じフロアの出勤の人が自動で兼任に入ります（「兼 ○○」と「自動」）。7Aは3階の人と組み、NICUは4Aの人が兼任します（4Aも空いた日は、4Aを兼任する人）。変えるときは、そこを押して、下に出る名前から選びます。ほかの場所の人を選ぶことも、空きのままにすることもできます。組む相手に出勤の人がいないときは、赤い「空き」になるので、押して選んでください。兼任の人の名前の下には「兼 5C」のように出ます。</li>
           <li><b>枠</b>：薬事管理課と調剤製剤課（調剤室・注射管理室・ミキシング）が「セントラル」、NST・緩和・感染が「チーム医療」です。</li>
           <li><b>付箋</b>：「＋ 付箋」で、全員への連絡をはれます。何日まではっておくかを選べます。</li>
           <li>「前の平日の配置を写す」を押すと、前の平日の置き場所を、今日出勤の人に写します。「この日を勤務表どおりに戻す」は、その日に動かした分・書き込み・札をすべて取り消します。</li>
@@ -270,7 +270,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
         <ol>
           <li>はじめは、<b>システム管理者だけ</b>が開けます。試す人を広げるときは、「設定」の「配置表を開ける人」を変えて「保存」します。だれがシステム管理者・承認者かは、勤務管理アプリでの指名のままです。</li>
           <li>配置表の下の「<b>設定</b>」で、場所の名前・内線番号、スタッフのマグネットの色・内線・勤務時間、札（NSTなど）を決めて「保存」します。場所と札は「上へ」「下へ」で並べ替えられます。</li>
-          <li>病棟の「<b>フロア</b>」は、空いた病棟を兼任する人の組み合わせです。NICUや7Aのように同じ階にほかの病棟がないところは、いっしょに組む階の数字を入れておくと、自動で兼任が入ります。</li>
+          <li>病棟の「<b>兼任の組</b>」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら同じ階どうしです。階の数字（7A は 3）か、病棟の名前（NICU は 4A）を入れると変えられます。</li>
           <li>「いつもの場所」は、平日の配置表に戻り、全員をホワイトボードどおりに動かしてから「<b>この配置を「いつもの場所」にする</b>」を押すと、まとめて覚えられます。次の日からは、出勤の人が自動でそこに置かれます。</li>
           <li>曜日で場所が変わる人（外来ケモ室など）は、設定の表で、その曜日だけ別の場所を選びます。札も、曜日ごとの担当を決めておけます。</li>
           <li>配置表を動かせる人は、「ログインした人はだれでも」か「承認者・システム管理者だけ」から選べます。</li>
@@ -438,13 +438,18 @@ function boardTag(id, n) {
   boardDo('tag', { tag: id, name: n }, () => { t.name = n; t.away = ''; if (x && t.place && x.kind === 'work') x.place = t.place; });
 }
 /* ---- 空いた病棟の兼任 ---- */
-// 同じフロア＝設定の「フロア」、空欄なら病棟の名前のはじめの数字（3C・D → 3）
-function boardFloor(p) { return String(p.floor || (String(p.name).normalize('NFKC').match(/^[0-9]+/) || [''])[0]).normalize('NFKC'); }
+// 同じフロア＝設定の「兼任の組」のはじめの数字、空欄なら病棟の名前のはじめの数字（3C・D → 3）
+function boardFloor(p) { return (String(p.floor || p.name).normalize('NFKC').match(/^[0-9]+/) || [''])[0]; }
+// 「兼任の組」に病棟の名前（NICU なら 4A）が入っていれば、その病棟。まずそこの人が兼任する
+function boardPair(w) {
+  const k = String(w.floor || '').normalize('NFKC').trim().toUpperCase();
+  return k ? BD.places.find(p => p.area === 'ward' && p.id !== w.id && String(p.name).normalize('NFKC').toUpperCase() === k) || null : null;
+}
 function boardFloorPeople(w) {
-  const f = boardFloor(w);
-  if (!f) return [];
-  const list = [];
-  BD.places.filter(p => p.area === 'ward' && p.id !== w.id && boardFloor(p) === f).forEach(p => BD.people.filter(x => x.place === p.id).forEach(x => list.push(x)));
+  const f = boardFloor(w), pair = boardPair(w);
+  const list = pair ? BD.people.filter(x => x.place === pair.id) : [];
+  if (!f) return list;
+  BD.places.filter(p => p.area === 'ward' && p.id !== w.id && p !== pair && boardFloor(p) === f).forEach(p => BD.people.filter(x => x.place === p.id).forEach(x => list.push(x)));
   return list;
 }
 // {病棟のid: {name, auto}}。選んだ人が出勤でなくなったら自動に戻る。自動は、時間休のない人・兼任の少ない人から
@@ -455,9 +460,12 @@ function boardCovers() {
   const put = (p, n, auto) => { res[p.id] = { name: n, auto: auto }; if (n) load[n] = (load[n] || 0) + 1; };
   const works = n => BD.people.some(x => x.name === n && (x.place === 'x_none' || BD.places.some(p => p.id === x.place)));
   vac.forEach(p => { if (Object.prototype.hasOwnProperty.call(saved, p.id) && (!saved[p.id] || works(saved[p.id]))) put(p, saved[p.id], false); });
-  vac.filter(p => !res[p.id]).forEach(p => {
-    const c = boardFloorPeople(p).map((x, i) => ({ n: x.name, v: (load[x.name] || 0) * 1000 + (x.off ? 500 : 0) + i })).sort((a, b) => a.v - b.v)[0];
-    put(p, c ? c.n : '', true);
+  // 組む病棟が決まっていて人がいるところを先に、組む病棟も空いているところは最後に決める（そこを兼任する人がいっしょに受け持つ）
+  const rank = p => { const q = boardPair(p); return !q ? 1 : BD.people.some(x => x.place === q.id) ? 0 : 2; };
+  vac.filter(p => !res[p.id]).map(p => ({ p: p, r: rank(p) })).sort((a, b) => a.r - b.r).forEach(o => {
+    const p = o.p, q = boardPair(p), near = o.r === 0 ? BD.people.filter(x => x.place === q.id) : boardFloorPeople(p);
+    const c = near.map((x, i) => ({ n: x.name, v: (load[x.name] || 0) * 1000 + (x.off ? 500 : 0) + i })).sort((a, b) => a.v - b.v)[0];
+    put(p, o.r === 2 && res[q.id] && res[q.id].name ? res[q.id].name : c ? c.n : '', true);
   });
   return res;
 }
@@ -606,7 +614,7 @@ function renderBoardPanel(typing) {
 function boardCoverPanel(el, w) {
   const cur = BD_COVERS[w.id], fl = boardFloorPeople(w), saved = Object.prototype.hasOwnProperty.call(BD.cover || {}, w.id);
   const others = BD.people.filter(x => fl.indexOf(x) < 0 && (x.place === 'x_none' || BD.places.some(p => p.id === x.place)));
-  el.innerHTML = '<div class="in"><b style="font-size:16px;">' + esc(w.name) + 'の兼任</b><span>' + (fl.length ? '同じフロアで出勤の人から選んでください。' : '同じフロアに出勤の人がいません。ほかの場所の人から選んでください。') + '</span>' +
+  el.innerHTML = '<div class="in"><b style="font-size:16px;">' + esc(w.name) + 'の兼任</b><span>' + (fl.length ? 'いっしょに組むフロア・病棟で出勤の人から選んでください。' : 'いっしょに組むフロア・病棟に出勤の人がいません。ほかの場所の人から選んでください。') + '</span>' +
     fl.map(x => '<button class="btn btn-sm' + (x.name === cur.name && !cur.auto ? ' btn-green' : '') + '" data-cn="' + esc(x.name) + '">' + esc(x.name) + '（' + esc(boardPlaceName(x.place)) + (x.off ? '・時間休' : '') + '）</button>').join('') +
     '<select id="bd-cv-other" aria-label="ほかの場所の人" style="width:auto; max-width:230px;"><option value="">ほかの場所の人…</option>' +
     others.map(x => '<option value="' + esc(x.name) + '"' + (x.name === cur.name ? ' selected' : '') + '>' + esc(x.name) + '（' + esc(boardPlaceName(x.place)) + '）</option>').join('') + '</select>' +
@@ -748,9 +756,9 @@ function renderBoardSet() {
   const btn = (a, i, t) => '<button class="btn btn-gray btn-sm" data-a="' + a + '" data-i="' + i + '">' + t + '</button>';
   let h = '<h3 class="st">配置表を開ける人</h3><select data-k="viewBy" style="max-width:320px;">' + Object.keys(BS.view).map(k => opt(k, BS.view[k], c.viewBy)).join('') + '</select>' +
     '<h3 class="st">配置表を動かせる人</h3><select data-k="editBy" style="max-width:320px;">' + Object.keys(BS.edit).map(k => opt(k, BS.edit[k], c.editBy)).join('') + '</select>';
-  h += '<h3 class="st">場所と内線番号</h3><p class="hint">同じ枠の中では、上から順に並びます。「フロア」は、空いた病棟を兼任する人を選ぶときの組み合わせです。空欄なら名前のはじめの数字（3C・D なら 3）を使います。NICUのように数字のない病棟は、いっしょに組む階の数字を入れてください。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th>フロア</th><th></th></tr>' +
+  h += '<h3 class="st">場所と内線番号</h3><p class="hint">同じ枠の中では、上から順に並びます。「兼任の組」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら名前と同じ階（3C・D なら 3階）になります。別の階と組む病棟は階の数字（7A なら 3）、決まった病棟の人が兼任するところは病棟の名前（NICU なら 4A）を入れてください。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th>兼任の組</th><th></th></tr>' +
     c.places.map((p, i) => '<tr><td>' + inp('places|' + i + '|name', p.name, '', 130) + '</td><td>' + inp('places|' + i + '|phone', p.phone, '', 80) + '</td><td><select data-k="places|' + i + '|area">' +
-      Object.keys(BS.areas).map(a => opt(a, BS.areas[a], p.area)).join('') + '</select></td><td>' + (p.area === 'ward' ? inp('places|' + i + '|floor', p.floor, boardFloor(p) || '数字を入れる', 60) : '') + '</td><td>' + btn('up', i, '上へ') + ' ' + btn('down', i, '下へ') + ' ' + btn('pdel', i, '消す') + '</td></tr>').join('') +
+      Object.keys(BS.areas).map(a => opt(a, BS.areas[a], p.area)).join('') + '</select></td><td>' + (p.area === 'ward' ? inp('places|' + i + '|floor', p.floor, boardFloor(p) || '階か病棟名', 80) : '') + '</td><td>' + btn('up', i, '上へ') + ' ' + btn('down', i, '下へ') + ' ' + btn('pdel', i, '消す') + '</td></tr>').join('') +
     '</table></div><p>' + btn('padd', 0, '＋ 場所を足す') + '</p>';
   h += '<h3 class="st">スタッフのマグネットと、いつもの場所</h3><p class="hint">曜日の欄は、その曜日だけ別の場所になるときに選びます（空欄なら「いつもの場所」）。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>色</th><th>内線番号</th><th>勤務時間</th><th>いつもの場所</th>' +
     wds.map(d => '<th>' + YOBI[d] + '</th>').join('') + '</tr>' +

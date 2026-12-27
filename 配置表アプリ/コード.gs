@@ -59,14 +59,16 @@ const BOARD_AUTO = { x_ake: '明け', x_iri: '入り', x_furi: '代休', x_yu: '
 const BOARD_COLORS = ['white', 'yellow', 'yline', 'red', 'blue', 'green', 'orange'];
 const BOARD_VIEW = { sysadmin: 'システム管理者だけ（準備中・試験用）', approver: '承認者・システム管理者だけ', all: 'ログインした人はだれでも' };
 const BOARD_EDIT = { all: 'ログインした人はだれでも', approver: '承認者・システム管理者だけ' };
+// 兼任の組み合わせが、名前の数字の階とは違う病棟（階の数字か、病棟の名前）
+const BOARD_PAIR = { '7A': '3', NICU: '4A' };
 // はじめの場所。内線番号はここに書かず、「配置表の設定」で入れる（このファイルは公開の場所にも置かれるため）
 const BOARD_DEFAULT = {
-  v: 2, viewBy: 'sysadmin', editBy: 'all', people: {},
+  v: 3, viewBy: 'sysadmin', editBy: 'all', people: {},
   places: [['p2', '薬事管理課', 'central'], ['p8', '調剤室', 'disp'], ['p10', '注射管理室', 'disp'], ['p11', 'ミキシング', 'disp'],
     ['p6', '（名前を設定）', 'left'], ['p7', '支援センター', 'left'], ['p9', '事務', 'left'],
     ['p1', '部長', 'top'], ['p4', '外来ケモ室', 'top'], ['p3', 'NST', 'team'], ['p5', '緩和', 'team'], ['p12', '感染', 'team']]
     .concat(['3A', '4A', '5A', '6A', '3B', '4B', '5B', '6B', '3C・D', '4C', '5C', '6C', '7A', '4D', '5D', '6D', 'NICU'].map((n, i) => ['w' + (i + 1), n, 'ward']))
-    .map(a => ({ id: a[0], name: a[1], area: a[2], phone: '', floor: '' })),
+    .map(a => ({ id: a[0], name: a[1], area: a[2], phone: '', floor: has_(BOARD_PAIR, a[1]) ? BOARD_PAIR[a[1]] : '' })),
   tags: ['NST午前', 'NST午後', 'ICT 10:00〜12:00', 'AST 14:00〜', 'APS 8:30〜10:00', 'ミキシング電話番'].map((t, i) => ({ id: 't' + (i + 1), text: t, wd: {}, place: i === 5 ? 'p11' : '' })),
 };
 
@@ -401,15 +403,23 @@ function boardTouch_() {
   CacheService.getScriptCache().put('board_stamp', Utilities.getUuid().slice(0, 12), SESSION_SECONDS);
 }
 function boardCfg_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('cfg2');
+  const cache = CacheService.getScriptCache(), hit = cache.get('cfg3');
   if (hit) return JSON.parse(hit);
   const d = docGet_('board'), c = Object.assign(JSON.parse(JSON.stringify(BOARD_DEFAULT)), d ? boardUp_(d) : {});
-  try { cache.put('cfg2', JSON.stringify(c), SESSION_SECONDS); } catch (e) { /* 大きすぎるときは毎回シートから読む */ }
+  try { cache.put('cfg3', JSON.stringify(c), SESSION_SECONDS); } catch (e) { /* 大きすぎるときは毎回シートから読む */ }
   return c;
 }
-// 前の形（v のない、枠が top・left・center・office・ward の5つ）の設定を、今の形に直す
+// 前の形の設定を、今の形に直す
 function boardUp_(old) {
-  if (Number(old.v) >= 2) return old;
+  if (Number(old.v) >= 3) return old;
+  const c = Number(old.v) === 2 ? JSON.parse(JSON.stringify(old)) : boardUp2_(old);
+  // v3: 7A・NICU の兼任の組み合わせ（空欄のときだけ入れる）
+  (Array.isArray(c.places) ? c.places : []).forEach(x => { if (x && x.area === 'ward' && !x.floor && has_(BOARD_PAIR, x.name)) x.floor = BOARD_PAIR[x.name]; });
+  c.v = 3;
+  return c;
+}
+// v2: 枠が top・left・center・office・ward の5つだったもの（v なし）から
+function boardUp2_(old) {
   const c = JSON.parse(JSON.stringify(old)), P = (Array.isArray(c.places) ? c.places : []).filter(x => x), people = c.people = c.people || {};
   const by = name => P.find(x => x.name === name), add = (at, x) => { P.splice(at < 0 ? P.length : at, 0, Object.assign({ phone: '', floor: '' }, x)); };
   P.forEach(x => {
@@ -444,7 +454,7 @@ function boardUp_(old) {
 }
 function boardPutCfg_(cfg) {
   docPut_('board', cfg);
-  CacheService.getScriptCache().remove('cfg2');
+  CacheService.getScriptCache().remove('cfg3');
   boardTouch_();
 }
 function boardCanEdit_(me, cfg) { return cfg.editBy === 'all' || hasRole_(me, 'approver') || hasRole_(me, 'sysadmin'); }
@@ -535,7 +545,7 @@ function boardClean_(cfg) {
   });
   const tags = (Array.isArray(c.tags) ? c.tags : []).slice(0, 60).map(t => ({ id: str(t.id, 16), text: str(t.text, 30), wd: wdOf(t.wd, () => true), place: ids.has(str(t.place, 16)) ? str(t.place, 16) : '' })).filter(t => t.text && okId(t.id));
   if (new Set(tags.map(t => t.id)).size !== tags.length) throw new Error('同じ番号の札があります。設定を開き直してください。');
-  return { v: 2, viewBy: has_(BOARD_VIEW, c.viewBy) ? c.viewBy : 'sysadmin', editBy: has_(BOARD_EDIT, c.editBy) ? c.editBy : 'all', places: places, people: people, tags: tags };
+  return { v: 3, viewBy: has_(BOARD_VIEW, c.viewBy) ? c.viewBy : 'sysadmin', editBy: has_(BOARD_EDIT, c.editBy) ? c.editBy : 'all', places: places, people: people, tags: tags };
 }
 
 // ---- 日付・時間休の記号 ----
