@@ -44,8 +44,6 @@ const TABLES = {
   // furiAdj＝期間より前（紙の勤務表）の振休との交換で、前回繰越・期間の外で使った振休を直す内容 {carryAdd, carryDel, outAdd, outDel} のJSON
   // label＝どの勤務表（確定版の期間名）への変更か（今の勤務表と次の勤務表（仮）を同時に扱うため。古い行は空で、日付から決める）
   // want＝募集の元の内容 {date, accept, note, cells, summary} のJSON／offeredAt＝だれかが申し出た日時／requesterAt＝交代の申し出を募集した人が受けた日時
-  // 配置表（1日1行）。text は {pos, memo, tags} のJSON。date が notes の行は、日をまたぐ付箋
-  boards:   ['date', 'text', 'updatedAt', 'by'],
   // アプリ内のお知らせ（勤務変更の承認依頼・承認・却下・取り消しなど）。to は名前、link は開く画面
   notices:  ['id', 'to', 'at', 'text', 'link', 'changeId', 'read'],   // revertOf＝取り消す元の申請のID（承認後の取り消しの申請）／revertedBy＝取り消した申請のID
 };
@@ -107,23 +105,6 @@ const FURI_AFTER_DAYS = 14, FURI_BEFORE_DAYS = 7;                // 振休の付
 // 休憩は2通りまで（例: 12:00〜13:00 または 13:00〜14:00）。申請するときに、その日の休憩を選ぶ
 const HOURLY_DEFAULT = { start: '8:15', end: '17:00', breakFrom: '12:00', breakTo: '13:00', break2From: '13:00', break2To: '14:00',
   dayHours: 8, yearDays: 5, yearStartMonth: 4 };
-// ---- 今日の配置表（ホワイトボードの代わり）----
-// 場所の枠（area）は決まった5つ。その中の場所（病棟など）は、システム管理者が「配置表の設定」で足す・直す
-const BOARD_AREAS = { top: '上の段', left: '中の段（左）', center: 'セントラル', office: '事務', ward: '病棟課' };
-// 勤務表から自動で決まる欄。x_none＝いつもの場所が決まっていない人、x_rest＝土日祝の休み
-const BOARD_AUTO = { x_ake: '明け', x_iri: '入り', x_furi: '代休', x_yu: '有休等', x_out: '出張・研修など', x_etc: '時短・その他', x_rest: '休み', x_none: '場所が決まっていない人' };
-const BOARD_COLORS = ['white', 'yellow', 'yline', 'red', 'blue', 'green', 'orange'];
-const BOARD_EDIT = { all: 'ログインした人はだれでも', approver: '承認者・システム管理者だけ' };
-// はじめの場所。内線番号はここに書かず、「配置表の設定」で入れる（このファイルは公開の場所にも置かれるため）
-const BOARD_DEFAULT = {
-  editBy: 'all', people: {},
-  places: [['p1', '部長', 'top'], ['p2', '薬事管理課', 'top'], ['p3', 'NST', 'top'], ['p4', '外来ケモ室', 'top'], ['p5', '緩和', 'top'],
-    ['p6', '（名前を設定）', 'left'], ['p7', '支援センター', 'left'], ['p8', 'セントラル', 'center'], ['p9', '事務', 'office']]
-    .concat(['3A', '4A', '5A', '6A', '3B', '4B', '5B', '6B', '3C・D', '4C', '5C', '6C', '7A', '4D', '5D', '6D', 'NICU'].map((n, i) => ['w' + (i + 1), n, 'ward']))
-    .map(a => ({ id: a[0], name: a[1], area: a[2], phone: '' })),
-  tags: ['NST午前', 'NST午後', 'ICT 10:00〜12:00', 'AST 14:00〜', 'APS 8:30〜10:00'].map((t, i) => ({ id: 't' + (i + 1), text: t, wd: {} })),
-};
-
 const HOURLY_WAYS = { late: '遅く来る', early: '早く帰る', middle: '途中で抜ける' };
 
 // ------------------------------------------------------------
@@ -181,23 +162,22 @@ function 管理者パスワード再発行() {
 
 // 試験で入れたデータを消して、本番を始めるとき（スクリプトエディタから1回だけ実行）
 // - 消す前に、スプレッドシートを丸ごと複製して控えを残す（実行ログに控えのURLが出る）
-// - 消すもの: 勤務表・確定版・過去の勤務表・期間と受付の設定・希望休の申請・勤務変更・お知らせ・操作記録・配置表の毎日の記録
-// - 残すもの: スタッフのID・パスワード・権限、時間休の設定、メール通知の設定、配置表の設定
+// - 消すもの: 勤務表・確定版・過去の勤務表・期間と受付の設定・希望休の申請・勤務変更・お知らせ・操作記録
+// - 残すもの: スタッフのID・パスワード・権限、時間休の設定、メール通知の設定
 function 試験データを消す() {
   editorOnly_();
   const ss = db_();
-  const keepHourly = docGet_('hourly'), keepMail = docGet_('mail'), keepBoard = docGet_('board');
+  const keepHourly = docGet_('hourly'), keepMail = docGet_('mail');
   const copy = ss.copy('勤務管理データ（試験の控え ' + todayJst_() + '）');
-  ['docs', 'archives', 'requests', 'changes', 'notices', 'log', 'boards'].forEach(name => {
+  ['docs', 'archives', 'requests', 'changes', 'notices', 'log'].forEach(name => {
     const sh = ss.getSheetByName(name);
     if (sh && sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
   });
   Object.keys(DOC_MEMO).forEach(k => { delete DOC_MEMO[k]; });
   if (keepHourly) docPut_('hourly', keepHourly);
   if (keepMail) docPut_('mail', keepMail);
-  if (keepBoard) docPut_('board', keepBoard);
   log_(null, '試験データの消去', '控え: ' + copy.getName());
-  Logger.log('試験データを消しました。スタッフのIDと、時間休・メール通知・配置表の設定は残っています。');
+  Logger.log('試験データを消しました。スタッフのIDと、時間休・メール通知の設定は残っています。');
   Logger.log('消す前の控え: ' + copy.getName() + ' ' + copy.getUrl());
   return { copy: copy.getName(), url: copy.getUrl() };
 }
@@ -942,96 +922,6 @@ const ACTIONS = {
     return true;
   }) },
 
-  // ---- 今日の配置表 ----
-  // 勤務表（確定版＋承認された変更）から出勤・休みを決め、出勤の人は「いつもの場所」に置く。その日に動かした分を重ねて返す
-  boardView: { run: (me, p) => boardView_(me, boardDate_(p.date)) },
-
-  // 変わったかどうかの確認（画面を開いている間、くり返し呼ぶ）。変わっていなければ same だけを返す
-  boardPoll: { run: (me, p) => {
-    const date = boardDate_(p.date);
-    if (p.stamp && p.stamp === boardStamp_() && p.shown === date) return { same: true };
-    return boardView_(me, date);
-  } },
-
-  // 1回の操作（動かす・ひとこと・札・付箋など）。ほかの人の操作を消さないように、変えたところだけを受け取って重ねる
-  boardDo: { run: (me, p) => withLock_(() => {
-    const date = boardDate_(p.date), cfg = boardCfg_();
-    if (!boardCanEdit_(me, cfg)) throw new Error('配置表を動かせるのは、' + BOARD_EDIT[cfg.editBy] + 'です。');
-    if (date < todayJst_()) throw new Error('過ぎた日の配置は変えられません。');
-    if (p.op === 'noteAdd' || p.op === 'noteDel') {
-      const row = boardRow_('notes'), list = (row.data.list || []).filter(n => n.to >= todayJst_());   // 期限の過ぎた付箋は消す
-      if (p.op === 'noteAdd') {
-        const text = String(p.text || '').trim().slice(0, 200), to = String(p.to || date);
-        if (!text) throw new Error('付箋に書く内容を入れてください。');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(to) || to < date) throw new Error('付箋をはる最後の日は、この日以降にしてください。');
-        if (list.length >= 30) throw new Error('付箋は30枚までです。いらない付箋をはがしてください。');
-        list.push({ id: Utilities.getUuid().slice(0, 8), text: text, from: date, to: to, by: me.name });
-      }
-      boardPutRow_(row, { list: p.op === 'noteDel' ? list.filter(n => n.id !== String(p.id)) : list }, me);
-      return boardView_(me, date);
-    }
-    const row = boardRow_(date), b = row.data, view = boardBuild_(date, cfg, b);
-    const who = n => { const x = view.people.find(q => q.name === String(n)); if (!x) throw new Error('「' + n + '」さんが名簿にいません。'); return x; };
-    b.pos = b.pos || {}; b.memo = b.memo || {}; b.tags = b.tags || {};
-    if (p.op === 'move') {
-      const x = who(p.name), to = String(p.to || '');
-      if (!cfg.places.some(q => q.id === to) && (!has_(BOARD_AUTO, to) || to === 'x_none')) throw new Error('その場所には置けません。画面を開き直してください。');
-      // k＝動かしたときの勤務表の欄。あとで勤務表が変わったら（急な休みなど）、動かした分は使わず勤務表に合わせる
-      if (to === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: to, k: x.kind };
-    } else if (p.op === 'memo') {
-      const x = who(p.name), t = String(p.text || '').trim().slice(0, 60);
-      if (t) b.memo[x.name] = t; else delete b.memo[x.name];
-    } else if (p.op === 'tag') {
-      if (!cfg.tags.some(t => t.id === String(p.tag))) throw new Error('その札はありません。画面を開き直してください。');
-      b.tags[String(p.tag)] = p.name ? who(p.name).name : '';
-    } else if (p.op === 'reset') {
-      const x = who(p.name);
-      delete b.pos[x.name]; delete b.memo[x.name];
-    } else if (p.op === 'resetAll') {
-      b.pos = {}; b.memo = {}; b.tags = {};
-    } else if (p.op === 'copyPrev') {
-      // 前の平日の置き場所を写す。今日出勤の人だけ（休みの人は勤務表どおりのまま）
-      if (view.rest) throw new Error('土日祝の配置表には、前の平日の配置を写せません。');
-      let d = date;
-      do { d = addDays_(d, -1); } while (boardIsRest_(d, boardConf_(d)) && daysBetween_(d, date) < 15);
-      const prev = boardBuild_(d, cfg, boardRow_(d).data), isWork = id => cfg.places.some(q => q.id === id);
-      view.people.forEach(x => {
-        const y = prev.people.find(q => q.name === x.name);
-        if (x.kind !== 'work' || !y || !isWork(y.place)) return;
-        if (y.place === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: y.place, k: x.kind };
-      });
-    } else throw new Error('不明な操作です。');
-    boardPutRow_(row, b, me);
-    return boardView_(me, date);
-  }) },
-
-  // システム管理者: 場所・内線・スタッフのマグネット・札の設定
-  boardCfgGet: { role: 'sysadmin', run: () => ({ cfg: boardCfg_(), teams: boardTeams_(boardConf_(todayJst_())), areas: BOARD_AREAS, edit: BOARD_EDIT }) },
-
-  boardCfgSave: { role: 'sysadmin', run: (me, p) => withLock_(() => {
-    const cfg = boardClean_(p.cfg || {});
-    docPut_('board', cfg);
-    boardTouch_();
-    log_(me, '配置表の設定', '場所' + cfg.places.length + '・札' + cfg.tags.length + '・動かせる人: ' + BOARD_EDIT[cfg.editBy]);
-    return cfg;
-  }) },
-
-  // この日の配置を、出勤の人の「いつもの場所」として覚える（はじめに全員をホワイトボードどおりに置いてから使う）
-  boardSetBase: { role: 'sysadmin', run: (me, p) => withLock_(() => {
-    const date = boardDate_(p.date), cfg = boardCfg_(), view = boardBuild_(date, cfg, boardRow_(date).data);
-    if (view.rest) throw new Error('土日祝の配置は「いつもの場所」にできません。平日の配置表を開いてください。');
-    let n = 0;
-    view.people.forEach(x => {
-      if (x.kind !== 'work' || x.place === x.auto || !cfg.places.some(q => q.id === x.place)) return;
-      const c = cfg.people[x.name] = Object.assign({}, cfg.people[x.name]);
-      const wd = Object.assign({}, c.wd), dw = String(dowOf_(date));
-      if (wd[dw]) { wd[dw] = x.place; c.wd = wd; } else c.base = x.place;   // 曜日ごとの場所がある人は、その曜日を直す
-      n++;
-    });
-    if (n) { docPut_('board', cfg); boardTouch_(); log_(me, '配置表のいつもの場所', date + ' の配置から' + n + '人'); }
-    return { n: n, view: boardView_(me, date) };
-  }) },
-
   // ---- 時間休 ----
   // 申請画面用: 勤務時間の設定・選べる時刻・自分の使用時間（確定した勤務表の期間にかかる年度ごと）
   hourlyGet: { run: me => {
@@ -1274,7 +1164,6 @@ function writeRow_(name, obj) {
     const row = obj._row || sh.getLastRow() + 1;
     sh.getRange(row, 1, 1, head.length).setNumberFormat('@').setValues(vals);
     obj._row = row;
-    if (name === 'changes') boardTouch_();   // 勤務変更の承認などを、開いている配置表にも伝える
   });
 }
 // 同時に複数の人が書き込んでも食い違わないよう、読み取り→確認→書き込みをまとめて排他にする
@@ -1286,126 +1175,6 @@ function withLock_(fn) {
   LOCK_DEPTH++;
   try { return fn(); } finally { LOCK_DEPTH--; lock.releaseLock(); }
 }
-// ---- 今日の配置表の中身 ----
-function has_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
-function boardDate_(d) { d = String(d || ''); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayJst_(); }
-// 配置表・勤務表・設定のどれかが変わるたびに変わる印。画面はこれを見て、変わったときだけ読み直す
-function boardStamp_() {
-  const c = CacheService.getScriptCache();
-  let v = c.get('board_stamp');
-  if (!v) { v = Utilities.getUuid().slice(0, 12); c.put('board_stamp', v, SESSION_SECONDS); }
-  return v;
-}
-function boardTouch_() {
-  SpreadsheetApp.flush();   // 書き込みを済ませてから印を変える（ほかの人が古い内容を読まないように）
-  CacheService.getScriptCache().put('board_stamp', Utilities.getUuid().slice(0, 12), SESSION_SECONDS);
-}
-function boardCfg_() {
-  const c = docGet_('board');
-  return JSON.parse(JSON.stringify(c || BOARD_DEFAULT));
-}
-function boardCanEdit_(me, cfg) { return cfg.editBy === 'all' || hasRole_(me, 'approver') || hasRole_(me, 'sysadmin'); }
-function boardRow_(key) {
-  const r = rows_('boards').find(x => x.date === key) || { date: key, text: '' };
-  let data = {};
-  try { data = JSON.parse(r.text || '{}'); } catch (e) { /* 壊れていたら空から */ }
-  return { row: r, data: data };
-}
-function boardPutRow_(x, data, me) {
-  Object.assign(x.row, { text: JSON.stringify(data), updatedAt: new Date().toISOString(), by: me.name });
-  writeRow_('boards', x.row);
-  boardTouch_();
-}
-// その日を含む確定版（今の勤務表・次の勤務表。過ぎた日は過去の確定版からも探す）
-function boardConf_(date) {
-  const has = d => periodDates_(d.period).indexOf(date) >= 0;
-  return activeConfs_().find(has) || (date < todayJst_() ? confirmedList_().reverse().find(has) : null) || null;
-}
-function boardIsRest_(date, conf) {
-  if (conf) return confRest_(conf, date);
-  const w = dowOf_(date);
-  return w === 0 || w === 6 || !!HOLIDAYS[date];
-}
-function boardTeams_(conf) {
-  const c = conf || defaultConf_(activeConfs_());
-  return c ? c.teams : rosterTeams_(ctx_());
-}
-// 勤務表の記号 → 配置表の欄（work＝出勤）
-function boardKind_(mk, rest) {
-  if (mk === '○') return 'work';
-  if (mk === '入') return 'x_iri';
-  if (mk === '明') return 'x_ake';
-  if (mk === '業' || mk === '出' || mk === '研') return 'x_out';
-  if (mk.indexOf('振') >= 0) return 'x_furi';
-  if (!mk || mk === '残' || isHourly_(mk)) return rest ? (mk === '残' ? 'work' : 'x_rest') : 'work';
-  return rest && mk === '×' ? 'x_rest' : 'x_yu';
-}
-function boardBuild_(date, cfg, b) {
-  const conf = boardConf_(date), rest = boardIsRest_(date, conf), dw = String(dowOf_(date));
-  const data = conf ? actual_(conf).data : {}, ids = new Set(cfg.places.map(x => x.id));
-  const central = (cfg.places.find(x => x.area === 'center') || {}).id || 'x_none';
-  const pos = b.pos || {}, memo = b.memo || {}, tset = b.tags || {}, people = [], seen = {};
-  boardTeams_(conf).forEach(t => (t[1] || []).forEach(name => {
-    if (seen[name]) return;
-    seen[name] = 1;
-    const mk = String((data[name] || {})[date] || ''), pc = cfg.people[name] || {};
-    const leave = conf ? (conf.leaves || []).find(l => l.name === name && l.from <= date && date <= l.to) : null;
-    const kind = leave ? 'x_yu' : boardKind_(mk, rest);
-    const usual = (pc.wd || {})[dw] || pc.base || '';
-    // 土日祝の日直は、いつもの場所ではなくセントラルに置く
-    const auto = kind !== 'work' ? kind : rest ? central : ids.has(usual) || usual === 'x_etc' ? usual : 'x_none';
-    const m = pos[name], ok = m && m.k === kind && (ids.has(m.p) || has_(BOARD_AUTO, m.p));
-    const place = ok ? m.p : auto, atWork = ids.has(place) || place === 'x_etc' || place === 'x_none';
-    const o = { name: name, team: String(t[0]), kind: kind, auto: auto, place: place, moved: place !== auto, memo: memo[name] || '',
-      color: pc.color || 'white', phone: pc.phone || '', hours: pc.hours || '', duty: mk === '○' ? '日直' : mk === '残' ? '残り当番' : '', off: '', until: '', diff: '' };
-    const h = parseHourly_(mk);
-    if (h && !leave) o.off = fmtClock_(h.from) + '〜' + fmtClock_(h.to) + ' 休み';
-    if (leave && leave.to > date) o.until = md_(leave.to) + 'まで';
-    if (atWork !== (kind === 'work')) o.diff = '勤務表では' + (kind === 'work' ? '出勤' : '「' + BOARD_AUTO[kind] + '」');
-    people.push(o);
-  }));
-  // 札（NSTなど）: その日に付けた人、なければ曜日ごとの担当。担当が休みのときは外して、だれが休みかを知らせる
-  const tags = cfg.tags.map(t => {
-    const manual = has_(tset, t.id);
-    const n = manual ? tset[t.id] : rest ? '' : (t.wd || {})[dw] || '';
-    const x = people.find(q => q.name === n);
-    const here = x && (ids.has(x.place) || x.place === 'x_etc' || x.place === 'x_none');
-    return { id: t.id, text: t.text, name: here ? n : '', away: x && !here ? n : '' };
-  });
-  return { conf: conf, rest: rest, people: people, tags: tags };
-}
-function boardView_(me, date) {
-  const stamp = boardStamp_();   // 読む前の印を返す（読んでいる間に変わったら、次の確認で読み直す）
-  const cfg = boardCfg_(), row = boardRow_(date), v = boardBuild_(date, cfg, row.data), today = todayJst_();
-  return { stamp: stamp, date: date, today: today, dow: dowOf_(date), rest: v.rest, holiday: (v.conf ? v.conf.holidays[date] : HOLIDAYS[date]) || '',
-    schedule: v.conf ? { label: v.conf.label, provisional: !!v.conf.provisional } : null,
-    canEdit: date >= today && boardCanEdit_(me, cfg), canSetup: hasRole_(me, 'sysadmin'),
-    areas: BOARD_AREAS, auto: BOARD_AUTO, places: cfg.places, people: v.people, tags: v.tags,
-    notes: (boardRow_('notes').data.list || []).filter(n => n.from <= date && date <= n.to),
-    updatedAt: row.row.updatedAt || '', by: row.row.by || '' };
-}
-// 設定の確認（決まった形の項目だけを残す）
-function boardClean_(c) {
-  const str = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n);
-  const okId = v => /^[A-Za-z0-9]{1,16}$/.test(v);
-  const places = (Array.isArray(c.places) ? c.places : []).map(x => ({ id: str(x.id, 16), name: str(x.name, 30), area: str(x.area, 10), phone: str(x.phone, 20) }));
-  if (!places.length || places.length > 80) throw new Error('場所は1〜80か所にしてください。');
-  places.forEach(x => { if (!x.name) throw new Error('名前のない場所があります。'); if (!okId(x.id) || !has_(BOARD_AREAS, x.area)) throw new Error('場所「' + x.name + '」の設定が正しくありません。'); });
-  const ids = new Set(places.map(x => x.id));
-  if (ids.size !== places.length) throw new Error('同じ番号の場所があります。設定を開き直してください。');
-  const okPlace = v => ids.has(v) || v === 'x_etc';
-  const wdOf = (w, ok) => { const o = {}; ['1', '2', '3', '4', '5'].forEach(k => { const v = str((w || {})[k], 30); if (v && ok(v)) o[k] = v; }); return o; };
-  const people = {};
-  Object.keys(c.people || {}).slice(0, 300).forEach(n => {
-    const x = c.people[n] || {}, base = str(x.base, 16);
-    people[str(n, 30)] = { color: BOARD_COLORS.indexOf(x.color) >= 0 ? x.color : 'white', phone: str(x.phone, 20), hours: str(x.hours, 20),
-      base: okPlace(base) ? base : '', wd: wdOf(x.wd, okPlace) };
-  });
-  const tags = (Array.isArray(c.tags) ? c.tags : []).slice(0, 60).map(t => ({ id: str(t.id, 16), text: str(t.text, 30), wd: wdOf(t.wd, () => true) })).filter(t => t.text && okId(t.id));
-  if (new Set(tags.map(t => t.id)).size !== tags.length) throw new Error('同じ番号の札があります。設定を開き直してください。');
-  return { editBy: has_(BOARD_EDIT, c.editBy) ? c.editBy : 'all', places: places, people: people, tags: tags };
-}
-
 // ---- 勤務変更の中身 ----
 function md_(iso) { return Number(iso.slice(5, 7)) + '/' + Number(iso.slice(8, 10)); }
 function addDays_(iso, n) {
@@ -2578,7 +2347,6 @@ function docPut_(key, obj, table) {
     chunks.forEach((t, i) => { const r = old[i] || {}; r.key = key; r.part = String(i); r.text = t; r.updatedAt = now; writeRow_(table, r); });
     for (let i = chunks.length; i < old.length; i++) { const r = old[i]; r.key = ''; r.part = ''; r.text = ''; r.updatedAt = ''; writeRow_(table, r); }
     DOC_MEMO[table + ':' + key] = JSON.parse(text);
-    if (table === 'docs' && (key === 'confirmed' || key === 'confirmedPrev')) boardTouch_();
   });
 }
 

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="UTF-8"><title>今日の配置表（開発用プレビュー）</title></head>
+<body>
+<!-- 開発用: コード.gs をブラウザ上の模擬サーバーで動かし、index.html を表示する（本番では使わない）。
+     模擬サーバーは統合アプリのものを使う。勤務管理データは、はじめに試験用（架空の名前）で作る -->
+<script src="../../統合アプリ/dev/gas-mock.js"></script>
+<script>
+(async () => {
+  SpreadsheetApp.flush = () => {};
+  const load = async url => {
+    const code = await fetch(url, { cache: 'no-store' }).then(r => r.text());
+    const names = [...code.matchAll(/^function\s+([^\s(]+)/gm)].map(m => m[1]);
+    return new Function(code + '\nreturn {' + names.map(n => JSON.stringify(n) + ': ' + n).join(', ') + '};')();
+  };
+  const kinmu = window.__kinmu = await load('../../統合アプリ/コード.gs');
+  const props = PropertiesService.getScriptProperties();
+  if (!kinmu.rows_('users').length) {
+    const user = (id, name, team, roles) => { const salt = 's' + id; kinmu.writeRow_('users', { id, name, team, roles, salt, hash: kinmu.hash_(salt, 'test1234'), active: '1', mustChange: '' }); };
+    user('111111', '試験一郎', 'Aチーム', 'sysadmin'); user('222222', '試験二子', 'Aチーム', ''); user('333333', '試験三郎', 'Bチーム', 'approver');
+    const t = kinmu.todayJst_(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), next = kinmu.addDays_(t, 1);
+    const teams = [['Aチーム', ['試験一郎', '試験二子', '見本A', '見本B', '見本C']], ['Bチーム', ['試験三郎', '見本D', '見本E', '見本F']], ['事務', ['見本G']]];
+    const data = { '見本A': { [t]: '入', [next]: '明' }, '見本B': { [t]: '有' }, '見本C': { [t]: '残' }, '見本D': { [t]: '有13-17' }, '見本E': { [t]: '1/1振' }, '見本F': { [t]: '出' } };
+    kinmu.docPut_('confirmed', { rev: 1, label: '試験の期間', confirmedAt: new Date(Date.now() - 86400000).toISOString(), by: '', period: { year: y, months: [m, m % 12 + 1] }, teams, data, jimu: {}, holidays: {}, dutyTeam: {}, leaves: [], prevCarry: [], furiOutside: [] });
+  }
+  if (!props.getProperty('KINMU_SHEET_ID')) props.setProperty('KINMU_SHEET_ID', props.getProperty('KINMU_DB_ID'));
+  window.__gas = await load('../コード.gs');
+  const html = await fetch('../index.html', { cache: 'no-store' }).then(r => r.text());
+  document.open(); document.write(html); document.close();
+  const note = document.createElement('div');
+  note.style.cssText = 'position:fixed;bottom:6px;right:6px;background:#333;color:#fff;font-size:11px;padding:4px 8px;border-radius:4px;z-index:50;opacity:.85;pointer-events:none;';
+  note.textContent = '開発用プレビュー ／ ID: 111111（システム管理者）・222222・333333（承認者） パスワード: test1234';
+  document.body.appendChild(note);
+})();
+</script>
+</body>
+</html>

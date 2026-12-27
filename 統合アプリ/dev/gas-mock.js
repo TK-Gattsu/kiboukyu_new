@@ -72,7 +72,6 @@
   }
   window.SpreadsheetApp = {
     create: name => { const d = db(); const id = 'ss' + Date.now(); d[id] = { name: name, sheets: {} }; saveDb(d); return spreadsheet(id); },
-    flush: () => {},
     openById: id => { if (!db()[id]) throw new Error('Spreadsheet not found'); return spreadsheet(id); },
   };
 

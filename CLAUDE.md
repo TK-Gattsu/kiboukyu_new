@@ -88,15 +88,24 @@ Tab contents are rebuilt dynamically by `rebuildStaffPanel()` and `rebuildAdminP
 - 実績: `actual_()` が確定版に、確定後（appliedAt > confirmedAt）に承認された変更を順に重ねる。承認時に `applyToState_` で勤務表作成アプリのデータ（state）にも反映し、振休の自動配置記録（furi_auto）も付け替える
 - 実績の集計・分析（第5段階、`statsGet`→`statsBuild_(scope)`、承認者・システム管理者だけ）: `confirmedList_()` が archives の `confirmed:期間:版` から期間ごとに最新の版を集め、それぞれに確定後に承認された変更（期間内の日だけ）を重ねて日ごとの実績を作る（期間が重なればあとで確定したほう）。範囲は `fy:年度`（時間休の設定の年度の始まりの月）／`label:期間`／`all`。返すもの: 月別と計（`ST_COLS` の回数、平日の休み平均・最大・5人超えの日、勤務変更・条件外・変更のあったマス）、個人別（回数・勤務日数・最長連続勤務・申請と受けた数）、確定版と実績の違い、勤務変更の種類別・申請者別・条件外（理由つき）、時間休の人×月。画面は「実績の集計・分析」の5つのタブ。Excelは SheetJS（cdnjs の xlsx 0.18.5）をその時だけ読み込んで6シートで書き出す
 - 自分の集計（`statsMine`、だれでも）: `statsBuild_` の結果から本人の行（`byMonth`＝月別）・本人の確定版との違い・本人が関わる勤務変更の件数だけを返す（ほかの人の回数も全員の平均も返さない＝ユーザーの指示）
-- 今日の配置表（画面 `board`、だれでも。ホワイトボードの代わり）: `boardBuild_` が勤務表（確定版＋承認された変更、`boardConf_`・`actual_`）から欄を決める（`boardKind_`: 空き・残・時間休・日直＝出勤 `work`、入＝x_iri、明＝x_ake、振＝x_furi（代休）、業・出・研＝x_out、有・夏・特・長期休暇＝x_yu（有休等）、土日祝の空き＝x_rest）。出勤の人は「いつもの場所」（設定の `people[名前].base`、曜日ごとは `wd`）、なければ x_none（場所が決まっていない人）、土日祝の日直はセントラル。その日に動かした分は `boards` シート（1日1行、`{pos, memo, tags}`）に重ねる。pos には動かしたときの欄 `k` も残し、勤務表の欄が変わったら（急な休みの承認など）動かした分は使わない。付箋は date が `notes` の行（from〜to）。操作は `boardDo` に1回分ずつ送り（move／memo／tag／reset／resetAll／copyPrev／noteAdd／noteDel）、ロックの中で重ねる。画面は先に変えておき、`BD_Q` で順番に送る。過ぎた日は変えられない。勤務表は変えない（食い違いは赤字 `diff`）
-- 配置表の更新: 画面は20秒ごとに `boardPoll`。CacheService の `board_stamp` が同じなら `same` だけ返す。印は `boardTouch_()` で変える（boards・docs の confirmed／confirmedPrev／board・changes の書き込み時）。配置表に出す内容を増やしたら、その書き込みでも呼ぶ。急な休みの理由や休みの種類は返さない
-- 配置表の設定（画面 `boardset`、システム管理者だけ。docs キー `board`、`boardClean_`）: 場所（枠 area は `BOARD_AREAS` の5つで固定）・内線番号・マグネットの色・勤務時間・いつもの場所・札と曜日ごとの担当・動かせる人 `editBy`。ファイルの書き出し・読み込みができる。**このリポジトリは公開なので、内線番号や実物の写真はコード・リポジトリに入れない**（`BOARD_DEFAULT` の phone は空のまま）
 - 使い方（画面 `help`、メニューと右上の「使い方」）: index.html の `#v-help` に静的なHTMLで、`data-role` が staff／approver／sysadmin の3つの説明。`renderHelp()` が権限に合うものだけ表示。画面・ボタン名・手順を変えたら、この説明も同じコミットで直す
-- 本番の開始: スクリプトエディタで `試験データを消す()` を実行すると、スプレッドシートを複製して控えを残し（実行ログにURL）、docs・archives・requests・changes・notices・log を空にする（boards も空にする。users と docs の hourly＝時間休の設定・mail＝メール通知の設定・board＝配置表の設定は残す）
+- 本番の開始: スクリプトエディタで `試験データを消す()` を実行すると、スプレッドシートを複製して控えを残し（実行ログにURL）、docs・archives・requests・changes・notices・log を空にする（users と docs の hourly＝時間休の設定・mail＝メール通知の設定は残す）
 - ログインID＝職員番号（6桁の数字、`isStaffNo_`）: システム管理者は仮のID（まとめて追加は5桁以下の連番）で登録し、本人が「パスワード・職員番号の変更」（`changePassword` の `newId`）で職員番号に変える。6桁でない人は `needStaffNo_`（チームなしのシステム管理者だけの共用IDは除く）で、`needsSetup_` が true の間はほかの操作不可（profile の `mustChange`）。番号を変えたら今のセッションを新しい番号に付け替える。システム管理者は「編集」でIDも直せる（`saveUser` の `origId`）。「削除」（`deleteUser`）は行を消す（自分自身・最後のシステム管理者は不可、申請などの記録は名前で残る）。「勤務表の名簿から登録」（`rosterAddUsers`）は state のチーム編成でIDがない人を名前・チームのまま仮ID（`createTempUsers_`、5桁以下の連番）で登録。JSON読み込みのあとにも聞く
 - 処理中の表示: `runServer` が `busyOn`/`busyOff` で画面全体を覆い（`#busy-cover`、250ms後に「○○しています…」を表示、10秒で「時間がかかっています」）、終わるまでクリック・キー操作を受け付けない。文言は `BUSY_LABEL`、自動保存やお知らせの確認など裏の処理は `BUSY_QUIET`（上の細い線だけ）。開発用モックは `window.__gasDelay` で遅さを試せる
 - ログアウト時は `resetViews()` で全画面を初期の中身に戻し、読み込んだデータも消す（次の人に前の人の内容を見せない）
 - 進め方: 第1段階＝基盤（ログイン・権限・スタッフ管理・操作記録）／第2段階＝希望休申請と勤務表作成の統合・確定配布／第3段階＝勤務変更（交代は依頼者→受領者→承認者、追加は申請者→承認者、振休は振休同士のみ、条件逸脱は理由必須でシステム管理者と承認者だけが閲覧）／第4段階＝時間休（遅く来る・早く帰る・途中で抜ける、1時間単位、「有12-17」表示）／第5段階＝実績の集計・分析（全体の月別・年度、個人別、確定版と実績の違い、勤務変更、時間休、Excel）
+
+## 配置表アプリ（`配置表アプリ/`・試作中）
+
+病院薬剤部のホワイトボード（毎日の配置表）の代わり。**統合アプリ（GASでの名前は「勤務管理アプリ」、試行運用中）とは別のGASプロジェクト**として作り、実運用できそうになったら統合する（ユーザーの指示）。それまで、配置表のために統合アプリのコードを変えない。
+- `配置表アプリ/コード.gs`・`index.html`（GASの `index`）・`dev/preview.html`（開発用。統合アプリの `gas-mock.js` と `コード.gs` を使い、架空の名前の勤務管理データを作って動かす）。GASの落とし穴は統合アプリと同じ
+- 勤務管理アプリのスプレッドシート「勤務管理データ」は**読むだけ**。読むのは `kinmuRows_`／`kinmuDoc_`／`kinmuDay_`／`kinmuPast_` だけで、ここに書き込みを足さない。場所はスクリプト プロパティ `KINMU_SHEET_ID`（`初期設定()` が定数 `KINMU_SHEET` のURLから覚える。貼り替えのときは空でよい）。列は見出しの名前で探す。自分のデータは別のスプレッドシート「配置表データ」（`HAICHI_DB_ID`、シート boards・docs・log）
+- `kinmuDay_(date)` が、確定版（docs の confirmed／confirmedPrev、終わった期間は archives）に承認済みの changes を重ね、その日の {teams, marks, leaves, rest, holiday…} だけを返して CacheService に2分おく。急な休みの理由は読んでも返さない。**統合アプリの docs・changes・users の形、`hash_`・`HASH_ROUNDS`・`actual_`・`needsSetup_` を変えたら、こちらも同じコミットで直す**。統合するときは `kinmuDay_` を `activeConfs_`・`actual_` に置きかえる
+- ログインは勤務管理アプリの ID・パスワード・権限をそのまま使う（users を読んで確かめる。権限は5分キャッシュ）。セッションはこのアプリだけのもので、配置表以外は何もできない。はじめの登録（パスワード・職員番号）が済んでいない人は不可。開ける人は設定の `viewBy`（既定 sysadmin＝準備中）、動かせる人は `editBy`
+- 配置の決め方: `boardKind_` が記号から欄を決める（空き・残・時間休・日直＝出勤 `work`、入＝x_iri、明＝x_ake、振＝x_furi（代休）、業・出・研＝x_out、有・夏・特・長期休暇＝x_yu（有休等）、土日祝の空き＝x_rest）。出勤の人は設定の「いつもの場所」（`people[名前].base`、曜日ごとは `wd`）、なければ x_none、土日祝の日直はセントラル（`boardBuild_`）。その日に動かした分は `boards`（1日1行 `{pos, memo, tags}`）に重ねる。pos には動かしたときの欄 `k` も残し、勤務表の欄が変わったら動かした分は使わない。付箋は date が `notes` の行。勤務表とは食い違ってもよく、赤字 `diff` で出す
+- 操作は `boardDo` に1回分ずつ送り（move／memo／tag／reset／resetAll／copyPrev／noteAdd／noteDel）、ロックの中で重ねる。画面は先に変えて `BD_Q` で順番に送る。過ぎた日は変えられない。画面は20秒ごとに `boardPoll`（配置表の印 `board_stamp` と勤務表の内容の印 `ver` が同じなら `same` だけ返す）
+- 設定（画面 `boardset`、システム管理者だけ、`boardClean_`）: 場所・内線番号・マグネットの色・勤務時間・いつもの場所・札。ファイルの書き出し・読み込みができる。**このリポジトリは公開なので、内線番号や実物の写真はコード・リポジトリに入れない**（`BOARD_DEFAULT` の phone は空のまま）
+- 画面・ボタン名・手順を変えたら、index.html の `#v-help`（使い方）も同じコミットで直す。限定して見えるところには `.lim` の印を付ける
 
 ## Domain Context
 
