@@ -82,13 +82,16 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 .bd-bar input[type=date] { width: auto; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; font-family: inherit; }
 #bd-board { --fs: clamp(12px, 1.05vw, 26px); font-size: var(--fs); background: #1D55A5; border: .25em solid #1D55A5; border-radius: 6px; display: flex; flex-direction: column; gap: .3em; }
 .bd-row { display: flex; gap: .3em; align-items: stretch; }
-/* 「セントラル」「チーム医療」の枠 */
+/* 「セントラル」「チーム医療」「周術期薬剤管理課」の枠 */
 .bd-fr { border-radius: 4px; padding: 0 .3em .3em; display: flex; flex-direction: column; min-width: 0; }
 .bd-fr > .ft { color: white; font-weight: bold; padding: .15em .3em .2em; line-height: 1.25; letter-spacing: .06em; }
 .bd-fr.cen { background: #C2410C; flex: 1; gap: .3em; }
 .bd-fr.cen > .ft { margin-bottom: -.3em; }
 .bd-fr.team { background: #7A3E9D; }
-.bd-fr.team .bd-row { flex: 1; }
+.bd-fr.peri { background: #0E7490; }
+.bd-fr.peri > .ft small { font-size: .8em; margin-left: .6em; letter-spacing: .04em; }
+.bd-fr.peri .bd-p.nolb { padding-top: .5em; }
+.bd-fr.team .bd-row, .bd-fr.peri .bd-row { flex: 1; }
 .bd-disp { background: white; flex: 1; border-radius: 2px; display: flex; flex-direction: column; }
 .bd-disp > .bd-lb { align-self: flex-start; }
 .bd-sub { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: .3em; border-top: 1px solid #B8C0CA; }
@@ -260,7 +263,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
           <li><b>札（NST・ICTなど）</b>：札をつかんで名前の上に置くか、札を押してから名前を押します。外すときは、札の置き場（病棟の下。ミキシング電話番は「ミキシング」の枠）に戻します。担当の人が休みになると、札は置き場に戻り「○○さん不在」と出ます。</li>
           <li><b>ミキシング電話番</b>：この札を付けた人は、「ミキシング」に置かれます。だれにも付いていない間、札は「ミキシング」の中にあります。</li>
           <li><b>空いた病棟の兼任</b>：平日に人のいない病棟には、同じフロアの出勤の人が自動で兼任に入ります（「兼 ○○」と「自動」）。7Aは3階の人と組み、NICUは4Aの人が兼任します（4Aも空いた日は、4Aを兼任する人）。変えるときは、そこを押して、下に出る名前から選びます。ほかの場所の人を選ぶことも、空きのままにすることもできます。組む相手に出勤の人がいないときは、赤い「空き」になるので、押して選んでください。兼任の人の名前の下には「兼 5C」のように出ます。</li>
-          <li><b>枠</b>：薬事管理課と調剤製剤課（調剤室・注射管理室・ミキシング）が「セントラル」、NST・緩和・感染が「チーム医療」です。</li>
+          <li><b>枠</b>：薬事管理課と調剤製剤課（調剤室・注射管理室・ミキシング）が「セントラル」、NST・緩和・感染が「チーム医療」です。支援センターは「周術期薬剤管理課」の枠の中にあります。</li>
           <li><b>付箋</b>：「＋ 付箋」で、全員への連絡をはれます。何日まではっておくかを選べます。</li>
           <li>「前の平日の配置を写す」を押すと、前の平日の置き場所を、今日出勤の人に写します。「この日を勤務表どおりに戻す」は、その日に動かした分・書き込み・札をすべて取り消します。</li>
           <li>配置表で動かしても<b>勤務表は変わりません</b>。急な休みなどは、<b>勤務管理アプリ</b>の「勤務変更・追加の申請」から出してください（承認されると、配置表も自動で変わります）。勤務表と合わないところに置くと、赤い字で「勤務表では○○」と出ます。</li>
@@ -530,12 +533,17 @@ function renderBoard() {
   const phone = p => p.phone ? '<small>' + esc(p.phone) + '</small>' : '';
   // 場所の決まった札（ミキシング電話番）は、だれにも付いていない間、その場所の中に置く
   const own = id => BD.tags.filter(t => t.place === id);
-  const box = (p, cls) => '<div class="bd-p ' + (cls || '') + '" data-p="' + esc(p.id) + '"' + (own(p.id).length ? ' data-tray="1"' : '') + '><div class="hd"><span class="bd-lb">' + esc(p.name) + phone(p) + '</span></div><div class="bd-ms">' + mags(p.id) + own(p.id).filter(t => !t.name).map(boardTagHtml).join('') + '</div></div>';
+  const inner = id => '<div class="bd-ms">' + mags(id) + own(id).filter(t => !t.name).map(boardTagHtml).join('') + '</div>';
+  const box = (p, cls) => '<div class="bd-p ' + (cls || '') + '" data-p="' + esc(p.id) + '"' + (own(p.id).length ? ' data-tray="1"' : '') + '><div class="hd"><span class="bd-lb">' + esc(p.name) + phone(p) + '</span></div>' + inner(p.id) + '</div>';
   const area = a => BD.places.filter(p => p.area === a), row = (a, cls) => area(a).length ? '<div class="bd-row ' + (cls || '') + '">' + area(a).map(p => box(p)).join('') + '</div>' : '';
   const auto = (id, cls) => box({ id: id, name: BD.auto[id], phone: '' }, 'auto ' + (cls || ''));
   const boxes = a => area(a).map(p => box(p)).join('');
   const central = area('central').length || area('disp').length ? '<div class="bd-fr cen"><div class="ft">セントラル</div>' + row('central') +
     (area('disp').length ? '<div class="bd-disp"><span class="bd-lb">調剤製剤課</span><div class="bd-sub">' + boxes('disp') + '</div></div>' : '') + '</div>' : '';
+  // 周術期薬剤管理課の枠: はじめの場所の名前・内線番号を見出しにし、その場所の人は見出しのすぐ下に並べる
+  const pe = area('peri'), peri = pe.length ? '<div class="bd-fr peri" style="flex:' + pe.length + ' 1 0;"><div class="ft">' + esc(pe[0].name) + phone(pe[0]) + '</div><div class="bd-row">' +
+    '<div class="bd-p nolb" data-p="' + esc(pe[0].id) + '"' + (own(pe[0].id).length ? ' data-tray="1"' : '') + '>' + inner(pe[0].id) + '</div>' + pe.slice(1).map(p => box(p)).join('') + '</div></div>' : '';
+  const left = BD.places.filter(p => p.area === 'left' || p === pe[0]).map(p => p === pe[0] ? peri : box(p)).join('');
   const team = area('team').length ? '<div class="bd-fr team" style="flex:' + area('team').length + ' 1 0;"><div class="ft">チーム医療</div>' + row('team') + '</div>' : '';
   const vac = p => {
     const c = BD_COVERS[p.id], sel = BD_SEL && BD_SEL.c === p.id ? ' sel' : '';
@@ -549,7 +557,7 @@ function renderBoard() {
   const tray = BD.tags.filter(t => !t.name && !t.place), anyTray = BD.tags.some(t => !t.place);
   document.getElementById('bd-board').className = (BD.canEdit ? 'edit' : '') + (BD_SEL ? ' pick' : '');
   document.getElementById('bd-board').innerHTML =
-    '<div class="bd-mid"><div class="bd-l">' + row('left') + central + '</div>' +
+    '<div class="bd-mid"><div class="bd-l">' + (left ? '<div class="bd-row">' + left + '</div>' : '') + central + '</div>' +
     '<div class="bd-l">' + (area('top').length || team ? '<div class="bd-row">' + boxes('top') + team + '</div>' : '') +
     '<div class="bd-ward"><span class="bd-lb">' + esc(BD.areas.ward) + '</span><div class="bd-wg' + (byCol ? ' col" style="grid-template-columns:repeat(' + cols.length + ', minmax(0, 1fr));' : '') + '">' +
     wards.map((p, i) => '<div class="bd-w" data-p="' + esc(p.id) + '"' + cell(i) + '><span class="lb">' + esc(p.name) + phone(p) + '</span><div class="bd-ms">' +
@@ -761,7 +769,7 @@ function renderBoardSet() {
   const btn = (a, i, t) => '<button class="btn btn-gray btn-sm" data-a="' + a + '" data-i="' + i + '">' + t + '</button>';
   let h = '<h3 class="st">配置表を開ける人</h3><select data-k="viewBy" style="max-width:320px;">' + Object.keys(BS.view).map(k => opt(k, BS.view[k], c.viewBy)).join('') + '</select>' +
     '<h3 class="st">配置表を動かせる人</h3><select data-k="editBy" style="max-width:320px;">' + Object.keys(BS.edit).map(k => opt(k, BS.edit[k], c.editBy)).join('') + '</select>';
-  h += '<h3 class="st">場所と内線番号</h3><p class="hint">同じ枠の中では、上から順に並びます。「兼任の組」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら名前と同じ階（3C・D なら 3階）になります。別の階と組む病棟は階の数字（7A なら 3）、決まった病棟の人が兼任するところは病棟の名前（NICU なら 4A）を入れてください。配置表では、同じ組の病棟が縦に並びます。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th>兼任の組</th><th></th></tr>' +
+  h += '<h3 class="st">場所と内線番号</h3><p class="hint">同じ枠の中では、上から順に並びます。「周術期薬剤管理課の枠」は、はじめの場所の名前が枠の見出しになります。「兼任の組」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら名前と同じ階（3C・D なら 3階）になります。別の階と組む病棟は階の数字（7A なら 3）、決まった病棟の人が兼任するところは病棟の名前（NICU なら 4A）を入れてください。配置表では、同じ組の病棟が縦に並びます。</p><div class="scroll"><table class="bs"><tr><th>名前</th><th>内線番号</th><th>枠</th><th>兼任の組</th><th></th></tr>' +
     c.places.map((p, i) => '<tr><td>' + inp('places|' + i + '|name', p.name, '', 130) + '</td><td>' + inp('places|' + i + '|phone', p.phone, '', 80) + '</td><td><select data-k="places|' + i + '|area">' +
       Object.keys(BS.areas).map(a => opt(a, BS.areas[a], p.area)).join('') + '</select></td><td>' + (p.area === 'ward' ? inp('places|' + i + '|floor', p.floor, boardFloor(p) || '階か病棟名', 80) : '') + '</td><td>' + btn('up', i, '上へ') + ' ' + btn('down', i, '下へ') + ' ' + btn('pdel', i, '消す') + '</td></tr>').join('') +
     '</table></div><p>' + btn('padd', 0, '＋ 場所を足す') + '</p>';
