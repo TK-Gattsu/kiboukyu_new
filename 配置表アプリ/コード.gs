@@ -10,7 +10,8 @@
 // 2. このファイルの内容を「コード.gs」に貼り付け
 // 3. 「＋」→「HTML」で「index」という名前のファイルを作り、index.html の内容を貼り付け
 // 4. Googleドライブで「勤務管理データ」を開き、そのURLを、すぐ下の KINMU_SHEET の引用符の中に貼って保存
-// 5. 上の関数選択で「初期設定」を選んで実行（初回は権限の許可を求められます）→ 実行ログに結果が出ます
+// 5. 上の関数選択で「初期設定」を選んで実行（初回は権限の許可を求められます。
+//    許可の画面にチェック欄が出たら、「すべて選択」にチェックを付けます）→ 実行ログに結果が出ます
 // 6. 「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」
 //    - 次のユーザーとして実行: 自分　／　アクセスできるユーザー: 全員
 // 7. 表示されたURLを開き、勤務管理アプリと同じID・パスワードでログインする
@@ -85,6 +86,8 @@ function editorOnly_() {
   if (!who || who !== owner) throw new Error('この処理は、スクリプトエディタからだけ実行できます。');
 }
 function 初期設定() {
+  // 許可の画面でチェックを付け忘れた項目があれば、ここで止まって、もう一度許可の画面が出る
+  if (ScriptApp.requireAllScopes) ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   editorOnly_();
   const props = PropertiesService.getScriptProperties();
   if (KINMU_SHEET) {
