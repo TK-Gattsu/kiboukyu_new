@@ -94,6 +94,8 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 .bd-fr.team .bd-row, .bd-fr.peri .bd-row { flex: 1; }
 .bd-disp { background: white; flex: 1; border-radius: 2px; display: flex; flex-direction: column; }
 .bd-disp > .bd-lb { align-self: flex-start; }
+.bd-chu { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .6em; margin: .3em .4em 0; padding: .1em .5em; border: .12em dashed #C77700; border-radius: 4px; background: #FFF8EC; }
+.bd-chu > .lb { font-weight: bold; font-size: .85em; color: #8A5200; }
 .bd-sub { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: .3em; border-top: 1px solid #B8C0CA; }
 .bd-sub .bd-p { border-radius: 0; border-left: 2px solid #B8C0CA; padding-bottom: .6em; }
 .bd-sub .bd-p:first-child { border-left: none; }
@@ -292,6 +294,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
           <li><b>書き込む</b>：名前を押すと下に欄が出ます。「16:30〜 ミキシング」「AM健診」などを入れて「書く」を押すと、名前の下に出ます（その日だけ）。</li>
           <li><b>札（NST・ICTなど）</b>：札をつかんで名前の上に置くか、札を押してから名前を押します。外すときは、札の置き場（病棟の下。ミキシング電話番は「ミキシング」の枠）に戻します。担当の人が休みになると、札は置き場に戻り「○○さん不在」と出ます。</li>
           <li><b>ミキシング電話番</b>：この札を付けた人は、「ミキシング」に置かれます。だれにも付いていない間、札は「ミキシング」の中にあります。</li>
+          <li><b>注射（注射管理室かミキシング）</b>：予定表で「注射」の人は、まず調剤製剤課の中のこの欄に出ます。その日に入る方（注射管理室かミキシング）へ動かしてください。ミキシング電話番の札を付けると、ミキシングに移ります。次の日に「前の平日の配置を写す」を押すと、どちらに決めたかも写せます。</li>
           <li><b>空いた病棟の兼任</b>：平日に人のいない病棟には、同じフロアの出勤の人が自動で兼任に入ります（「兼 ○○」と「自動」）。7Aは3階の人と組み、NICUは4Aの人が兼任します（4Aも空いた日は、4Aを兼任する人）。変えるときは、そこを押して、下に出る名前から選びます。ほかの場所の人を選ぶことも、空きのままにすることもできます。組む相手に出勤の人がいないときは、赤い「空き」になるので、押して選んでください。兼任の人の名前の下には「兼 5C」のように出ます。</li>
           <li><b>枠</b>：薬事管理課と調剤製剤課（調剤室・注射管理室・ミキシング）が「セントラル」、NST・緩和・感染が「チーム医療」です。支援センターは「周術期薬剤管理課」の枠の中にあります。</li>
           <li><b>付箋</b>：「＋ 付箋」で、全員への連絡をはれます。何日まではっておくかを選べます。</li>
@@ -304,7 +307,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
       <h2>予定表を作る<span class="lim">予定表を作る人・システム管理者だけに表示</span></h2>
         <ol>
           <li>配置表の下の「<b>予定表</b>」を押し、上に並んでいる表から、自分が作る表を選びます。「入力できます」と出ている表だけに入力できます。ほかの表は見るだけです。</li>
-          <li>「◀」「▶」で月を選びます。<b>週ごとの表</b>は、人ごとに、その週の場所を選びます。人を増やすときは「＋ 人を足す…」、外すときは「消す」を押します。</li>
+          <li>「◀」「▶」で月を選びます。<b>週ごとの表</b>は、人ごとに、その週の場所を選びます。注射管理室とミキシングのどちらに入るか決まっていない週は「<b>注射（どちらか）</b>」を選びます。人を増やすときは「＋ 人を足す…」、外すときは「消す」を押します。</li>
           <li><b>日ごとの表</b>は、日ごとに担当の人を選びます。</li>
           <li>終わったら「<b>保存</b>」を押します。「最後の保存」に、日時と名前が出ます。続けて次の月も入れられます。</li>
           <li>その人が出勤の日は、自動でその場所に置かれます。休みの日は、休みの欄に入ります。日ごとの表の担当が休みなら、その場所に「○○さん不在」と出ます。</li>
@@ -476,6 +479,7 @@ function boardGo(date) {
   openBoard();
 }
 function boardPlaceName(id) { const p = BD.places.find(x => x.id === id); return p ? p.name : BD.auto[id] || ''; }
+function boardWorks(x) { return x.place === 'x_none' || x.place === 'x_chu' || BD.places.some(p => p.id === x.place); }   // 出勤の場所にいる人
 function boardMove(n, to) {
   const x = BD.people.find(q => q.name === n);
   BD_SEL = null;
@@ -510,7 +514,7 @@ function boardCovers() {
   if (BD.rest) return res;
   const vac = BD.places.filter(p => p.area === 'ward' && !BD.people.some(x => x.place === p.id));
   const put = (p, n, auto) => { res[p.id] = { name: n, auto: auto }; if (n) load[n] = (load[n] || 0) + 1; };
-  const works = n => BD.people.some(x => x.name === n && (x.place === 'x_none' || BD.places.some(p => p.id === x.place)));
+  const works = n => BD.people.some(x => x.name === n && boardWorks(x));
   vac.forEach(p => { if (Object.prototype.hasOwnProperty.call(saved, p.id) && (!saved[p.id] || works(saved[p.id]))) put(p, saved[p.id], false); });
   // 組む病棟が決まっていて人がいるところを先に、組む病棟も空いているところは最後に決める（そこを兼任する人がいっしょに受け持つ）
   const rank = p => { const q = boardPair(p); return !q ? 1 : BD.people.some(x => x.place === q.id) ? 0 : 2; };
@@ -586,8 +590,10 @@ function renderBoard() {
   const area = a => BD.places.filter(p => p.area === a), row = (a, cls) => area(a).length ? '<div class="bd-row ' + (cls || '') + '">' + area(a).map(p => box(p)).join('') + '</div>' : '';
   const auto = (id, cls) => box({ id: id, name: BD.auto[id], phone: '' }, 'auto ' + (cls || ''));
   const boxes = a => area(a).map(p => box(p)).join('');
+  // 予定表の「注射」の人がいる日だけ、どちらに入るか決めるまでの欄を出す
+  const chu = BD.people.some(x => x.place === 'x_chu' || x.auto === 'x_chu') ? '<div class="bd-chu" data-p="x_chu"><span class="lb">' + esc(BD.auto.x_chu) + '</span><div class="bd-ms">' + (mags('x_chu') || '<span class="hint">全員決まりました</span>') + '</div></div>' : '';
   const central = area('central').length || area('disp').length ? '<div class="bd-fr cen"><div class="ft">セントラル</div>' + row('central') +
-    (area('disp').length ? '<div class="bd-disp"><span class="bd-lb">調剤製剤課</span><div class="bd-sub">' + boxes('disp') + '</div></div>' : '') + '</div>' : '';
+    (area('disp').length ? '<div class="bd-disp"><span class="bd-lb">調剤製剤課</span>' + chu + '<div class="bd-sub">' + boxes('disp') + '</div></div>' : '') + '</div>' : '';
   // 周術期薬剤管理課の枠: はじめの場所の名前・内線番号を見出しにし、その場所の人は見出しのすぐ下に並べる
   const pe = area('peri'), peri = pe.length ? '<div class="bd-fr peri" style="flex:' + pe.length + ' 1 0;"><div class="ft">' + esc(pe[0].name) + phone(pe[0]) + '</div><div class="bd-row">' +
     '<div class="bd-p nolb" data-p="' + esc(pe[0].id) + '"' + (own(pe[0].id).length ? ' data-tray="1"' : '') + '>' + inner(pe[0].id) + '</div>' + pe.slice(1).map(p => box(p)).join('') + '</div></div>' : '';
@@ -675,7 +681,7 @@ function renderBoardPanel(typing) {
 // 空いた病棟を兼任する人を選ぶ欄
 function boardCoverPanel(el, w) {
   const cur = BD_COVERS[w.id], fl = boardFloorPeople(w), saved = Object.prototype.hasOwnProperty.call(BD.cover || {}, w.id);
-  const others = BD.people.filter(x => fl.indexOf(x) < 0 && (x.place === 'x_none' || BD.places.some(p => p.id === x.place)));
+  const others = BD.people.filter(x => fl.indexOf(x) < 0 && boardWorks(x));
   el.innerHTML = '<div class="in"><b style="font-size:16px;">' + esc(w.name) + 'の兼任</b><span>' + (fl.length ? 'いっしょに組むフロア・病棟で出勤の人から選んでください。' : 'いっしょに組むフロア・病棟に出勤の人がいません。ほかの場所の人から選んでください。') + '</span>' +
     fl.map(x => '<button class="btn btn-sm' + (x.name === cur.name && !cur.auto ? ' btn-green' : '') + '" data-cn="' + esc(x.name) + '">' + esc(x.name) + '（' + esc(boardPlaceName(x.place)) + (x.off ? '・時間休' : '') + '）</button>').join('') +
     '<select id="bd-cv-other" aria-label="ほかの場所の人" style="width:auto; max-width:230px;"><option value="">ほかの場所の人…</option>' +
@@ -736,7 +742,7 @@ function boardClick(target) {
   const tg = target.closest('[data-t]'), mg = target.closest('[data-n]'), pl = target.closest('[data-p]'), tr = target.closest('[data-tray]'), cv = target.closest('[data-cv]');
   if (BD_SEL && BD_SEL.c && mg) {   // 兼任を選んでいるときは、名前を押しても決められる
     const x = BD.people.find(q => q.name === mg.dataset.n);
-    if (x && (x.place === 'x_none' || BD.places.some(p => p.id === x.place))) boardCover(BD_SEL.c, x.name);
+    if (x && boardWorks(x)) boardCover(BD_SEL.c, x.name);
     else boardMsg(mg.dataset.n + 'さんは出勤ではないので、兼任にできません。');
     return;
   }
@@ -905,7 +911,7 @@ function renderRota() {
   const opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (v === (cur || '') ? ' selected' : '') + '>' + esc(t) + '</option>';
   const people = cur => opt('', '', cur) + (cur && names.indexOf(cur) < 0 ? opt(cur, cur + '（名簿にいない）', cur) : '') + names.map(n => opt(n, n, cur)).join('');
   // 調剤製剤課の場所を先に出す
-  const P = RT.places.filter(p => p.area === 'disp').concat(RT.places.filter(p => p.area !== 'disp')), pn = id => (RT.places.find(p => p.id === id) || {}).name || '';
+  const P = RT.places.filter(p => p.area === 'disp').concat(RT.places.filter(p => p.area !== 'disp')), pn = id => id === 'x_chu' ? '注射（どちらか）' : (RT.places.find(p => p.id === id) || {}).name || '';
   const toName = c => c.to.indexOf('tag:') === 0 ? '札：' + ((RT.tags.find(t => 'tag:' + t.id === c.to) || {}).text || '（なし）') : '場所：' + (pn(c.to) || '（なし）');
   let h = '<div class="rt-tabs">' + RT.sheets.map(x => '<button data-tab="' + esc(x.id) + '"' + (x.id === RT.cur ? ' class="on"' : '') + '>' + esc(x.title) + '<small>' + (x.can ? '入力できます' : '見るだけ') + '</small></button>').join('') + '</div>';
   if (!r) h += '<p class="hint">予定表がありません。</p>';
@@ -915,9 +921,9 @@ function renderRota() {
     if (r.kind === 'week') {
       const weeks = rtWeeks();
       const hol = w => { const a = []; for (let i = 0; i < 5; i++) { const d = addDaysC(w, i); if (RT.holidays[d]) a.push(md(d) + ' ' + RT.holidays[d]); } return a.length ? '<br><span class="err" style="font-weight:normal;">' + a.map(esc).join('<br>') + '</span>' : ''; };
-      h += '<p class="hint">月をまたぐ週は、前の月の最後の週と次の月の1週目が同じ欄です（片方を変えると、もう片方も変わります）。空欄の週は「いつもの場所」に置かれます。赤い字は休日です（その日は予定表を使いません）。</p>' +
+      h += '<p class="hint">月をまたぐ週は、前の月の最後の週と次の月の1週目が同じ欄です（片方を変えると、もう片方も変わります）。空欄の週は「いつもの場所」に置かれます。赤い字は休日です（その日は予定表を使いません）。' + (RT.chu ? '<br>「<b>注射（どちらか）</b>」は、注射管理室かミキシングのどちらに入るか決まっていない週です。その日に、配置表で動かして決めます。' : '') + '</p>' +
         '<div class="scroll"><table class="bs rt" id="rt-week"><tr><th>名前</th>' + weeks.map((w, i) => '<th>' + (i + 1) + '週目<br><span style="font-weight:normal;">' + md(w) + '〜' + md(addDaysC(w, 4)) + '</span>' + hol(w) + '</th>').join('') + (can ? '<th></th>' : '') + '</tr>' +
-        r.people.map((n, i) => '<tr><td><b>' + esc(n) + '</b>' + (names.indexOf(n) < 0 ? '<br><span class="err">名簿にいない</span>' : '') + '</td>' + weeks.map(w => { const v = (r.week[w] || {})[n]; return '<td>' + (can ? '<select data-w="' + w + '" data-n="' + esc(n) + '" aria-label="' + esc(n + ' ' + md(w) + 'の週') + '">' + opt('', '', v) + P.map(p => opt(p.id, p.name, v)).join('') + '</select>' : esc(pn(v))) + '</td>'; }).join('') +
+        r.people.map((n, i) => '<tr><td><b>' + esc(n) + '</b>' + (names.indexOf(n) < 0 ? '<br><span class="err">名簿にいない</span>' : '') + '</td>' + weeks.map(w => { const v = (r.week[w] || {})[n]; return '<td>' + (can ? '<select data-w="' + w + '" data-n="' + esc(n) + '" aria-label="' + esc(n + ' ' + md(w) + 'の週') + '">' + opt('', '', v) + (RT.chu ? opt('x_chu', '注射（どちらか）', v) : '') + P.map(p => opt(p.id, p.name, v)).join('') + '</select>' : esc(pn(v))) + '</td>'; }).join('') +
           (can ? '<td><button class="btn btn-gray btn-sm" data-pdel="' + i + '">消す</button></td>' : '') + '</tr>').join('') + '</table></div>';
       const used = [].concat.apply([], RT.sheets.filter(x => x.kind === 'week' && x.id !== r.id).map(x => x.people)).concat(r.people);   // 同じ人は、週ごとの表のどれか1つだけ
       if (can) h += '<p><select id="rt-padd" style="width:auto;" aria-label="人を足す">' + opt('', '＋ 人を足す…', '') + names.filter(n => used.indexOf(n) < 0).map(n => opt(n, n, '')).join('') + '</select></p>';
@@ -986,7 +992,7 @@ async function saveRota() {
 // ファイルは、場所・札・人を名前で書く {kind, week: {月曜: {名前: 場所}}, cols: [{title, place か tag}], day: {日付: [列の順に名前]}}
 function exportRota() {
   if (!RT || !RT.rota) return;
-  const r = RT.rota, pn = id => (RT.places.find(p => p.id === id) || {}).name || '', week = {}, day = {};
+  const r = RT.rota, pn = id => id === 'x_chu' ? '注射' : (RT.places.find(p => p.id === id) || {}).name || '', week = {}, day = {};
   Object.keys(r.week).sort().forEach(w => { week[w] = {}; r.people.forEach(n => { if (r.week[w][n]) week[w][n] = pn(r.week[w][n]); }); });
   Object.keys(r.day).sort().forEach(d => { day[d] = r.cols.map(c => r.day[d][c.id] || ''); });
   const cols = r.cols.map(c => c.to.indexOf('tag:') === 0 ? { title: c.title, tag: (RT.tags.find(t => 'tag:' + t.id === c.to) || {}).text || '' } : { title: c.title, place: pn(c.to) });
@@ -1015,13 +1021,15 @@ function importRota(input) {
     if (!confirm('ファイルの予定を、今開いている「' + RT.rota.title + '」の表に足します。同じ週・同じ日の分は、ファイルの内容に置き換わります。よろしいですか？（「保存」を押すまでは、配置表には反映されません）')) return;
     const r = RT.rota, names = [].concat.apply([], RT.teams.map(t => t[1])), miss = {}, memo = {}, t0 = s => String(s || '').trim();
     const who = n => { if (!(n in memo)) memo[n] = rtName(n, names); if (!memo[n]) miss['人「' + n + '」'] = 1; return memo[n]; };
-    const place = n => { const p = RT.places.find(x => x.name === t0(n)); if (!p) miss['場所「' + n + '」'] = 1; return p ? p.id : ''; };
-    // 開いている表の種類に合う分だけを入れる
     const wkOnly = r.kind === 'week';
+    const place = n => { if (wkOnly && RT.chu && t0(n) === '注射') return 'x_chu'; const p = RT.places.find(x => x.name === t0(n)); if (!p) miss['場所「' + n + '」'] = 1; return p ? p.id : ''; };
+    // 開いている表の種類に合う分だけを入れる
     if (!Object.keys((wkOnly ? d.week : d.day) || {}).length) { alert('このファイルには、' + (wkOnly ? '週ごと' : '日ごと') + 'の予定が入っていません。'); return; }
     if (wkOnly) Object.keys(d.week).forEach(w => Object.keys(d.week[w]).forEach(n => {
       const x = who(n), p = place(d.week[w][n]);
       if (!x || !p) return;
+      const o = RT.sheets.find(q => q.kind === 'week' && q.id !== r.id && q.people.indexOf(x) >= 0);   // 同じ人は、週ごとの表のどれか1つだけ
+      if (o) { miss['人「' + x + '」（「' + o.title + '」の表に入っています）'] = 1; return; }
       if (r.people.indexOf(x) < 0) r.people.push(x);
       r.week[w] = r.week[w] || {}; r.week[w][x] = p;
     }));
@@ -1035,7 +1043,7 @@ function importRota(input) {
     if (!wkOnly) Object.keys(d.day).forEach(k => { const o = r.day[k] = r.day[k] || {}; cols.forEach((c, i) => { const n = (d.day[k] || [])[i], x = n ? who(n) : ''; if (x) o[c] = x; else delete o[c]; }); });
     RT.dirty = true; renderRota();
     const m = Object.keys(miss);
-    alert(m.length ? '次のものが見つからず、その分は入りませんでした：' + m.join('、') : '読み込みました。内容を確かめて「保存」を押してください。');
+    alert(m.length ? '次の分は入りませんでした（見つからないか、ほかの表に入っています）：' + m.join('、') : '読み込みました。内容を確かめて「保存」を押してください。');
   };
   rd.readAsText(file);
 }

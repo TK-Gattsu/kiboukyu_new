@@ -54,8 +54,10 @@ const HOLIDAYS = {
 // 場所の枠（area）は決まった7つ。その中の場所（病棟など）は、システム管理者が「配置表の設定」で足す・直す。
 // central と disp を合わせて「セントラル」、team を「チーム医療」、peri を「周術期薬剤管理課」（はじめの場所の名前が見出しになる）として、画面で枠で囲む
 const BOARD_AREAS = { left: '左の上の段', peri: '周術期薬剤管理課の枠', central: 'セントラル（薬事管理課の段）', disp: 'セントラル：調剤製剤課の中', top: '右の上の段', team: 'チーム医療', ward: '病棟課' };
+// 予定表の「注射」＝注射管理室かミキシングのどちらか（x_chu）。その日にどちらかへ動かすまで、調剤製剤課の中の「注射」の欄に置く。場所の名前で探す
+const BOARD_CHU = ['注射管理室', 'ミキシング'];
 // 勤務表から自動で決まる欄。x_none＝いつもの場所が決まっていない人、x_rest＝土日祝の休み
-const BOARD_AUTO = { x_ake: '明け', x_iri: '入り', x_furi: '代休', x_yu: '有休等', x_out: '出張・研修など', x_etc: '産休・育休・その他', x_rest: '休み', x_none: '場所が決まっていない人' };
+const BOARD_AUTO = { x_ake: '明け', x_iri: '入り', x_furi: '代休', x_yu: '有休等', x_out: '出張・研修など', x_etc: '産休・育休・その他', x_rest: '休み', x_none: '場所が決まっていない人', x_chu: '注射（注射管理室かミキシング）' };
 const BOARD_COLORS = ['white', 'yellow', 'yline', 'red', 'blue', 'green', 'orange'];
 const BOARD_VIEW = { sysadmin: 'システム管理者だけ（準備中・試験用）', approver: '承認者・システム管理者だけ', all: 'ログインした人はだれでも' };
 const BOARD_EDIT = { all: 'ログインした人はだれでも', approver: '承認者・システム管理者だけ' };
@@ -228,10 +230,12 @@ const ACTIONS = {
       if (view.rest) throw new Error('土日祝の配置表には、前の平日の配置を写せません。');
       let d = date;
       do { d = addDays_(d, -1); } while (kinmuDay_(d).rest && daysBetween_(d, date) < 15);
-      const prev = boardBuild_(d, cfg, boardRow_(d).data), isWork = id => cfg.places.some(q => q.id === id);
+      const prev = boardBuild_(d, cfg, boardRow_(d).data), isWork = id => cfg.places.some(q => q.id === id), chu = chuIds_(cfg);
       view.people.forEach(x => {
         const y = prev.people.find(q => q.name === x.name);
-        if (x.kind !== 'work' || !y || !isWork(y.place) || x.fix || y.fix) return;   // 札・予定表で場所が決まった人は写さない
+        if (x.kind !== 'work' || !y || !isWork(y.place)) return;
+        // 札・予定表で場所が決まった人は写さない。「注射」の人は、前の平日も「注射」で、どちらに決めたかだけを写す
+        if (x.auto === 'x_chu' ? y.auto !== 'x_chu' || chu.indexOf(y.place) < 0 : x.fix || y.fix) return;
         if (y.place === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: y.place, k: x.kind };
       });
     } else throw new Error('不明な操作です。');
@@ -557,10 +561,12 @@ function rotaPut_(me, r, x, what) {
 }
 function rotaCan_(me, x) { return hasRole_(me, 'sysadmin') || (x.editors || []).indexOf(me.name) >= 0; }
 function rotaMine_(me) { return rota_().sheets.filter(x => rotaCan_(me, x)); }
+// 「注射」を使えるのは、注射管理室とミキシングの両方があるときだけ
+function chuIds_(cfg) { const a = BOARD_CHU.map(n => (cfg.places.find(p => p.name === n) || {}).id); return a.every(Boolean) ? a : []; }
 function rotaNeed_(me) { if (!hasRole_(me, 'sysadmin') && !rotaMine_(me).length) throw new Error('予定表を開けるのは、予定表を作る人とシステム管理者だけです。'); }
 function rotaView_(me) {
   const c = boardCfg_(), admin = hasRole_(me, 'sysadmin'), teams = kinmuDay_(todayJst_()).teams;
-  return { sheets: rotaRead_().sheets.map(x => Object.assign({}, x, { can: rotaCan_(me, x) })), admin: admin, places: c.places, tags: c.tags.map(t => ({ id: t.id, text: t.text })),
+  return { sheets: rotaRead_().sheets.map(x => Object.assign({}, x, { can: rotaCan_(me, x) })), admin: admin, chu: chuIds_(c).length ? BOARD_AUTO.x_chu : '', places: c.places, tags: c.tags.map(t => ({ id: t.id, text: t.text })),
     teams: teams, holidays: kinmuHolidays_(), today: todayJst_(),
     staff: admin ? kinmuRows_('users').filter(u => u.active === '1').map(u => u.name) : [] };
 }
@@ -570,6 +576,7 @@ function rotaClean_(r, cfg, old, admin) {
   const okDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && daysBetween_(d, todayJst_()) < 400;   // 1年より前の予定は消す
   const week = {}, day = {};
   if (old.kind === 'week') {
+    if (chuIds_(cfg).length) ids.add('x_chu');
     const people = (Array.isArray(r.people) ? r.people : []).map(n => str(n, 30)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 60);
     Object.keys(r.week || {}).filter(d => okDate(d) && dowOf_(d) === 1).forEach(d => {
       const o = {};
@@ -636,6 +643,7 @@ function boardKind_(mk, rest) {
 function boardBuild_(date, cfg, b) {
   const day = kinmuDay_(date), rest = day.rest, dw = String(dowOf_(date)), ids = new Set(cfg.places.map(x => x.id));
   const central = (cfg.places.find(x => x.area === 'disp') || cfg.places.find(x => x.area === 'central') || {}).id || 'x_none';
+  if (chuIds_(cfg).length) ids.add('x_chu');
   const pos = b.pos || {}, memo = b.memo || {}, tset = b.tags || {}, people = [], seen = {};
   const rota = rest ? { place: {}, tags: {}, list: [] } : rotaOf_(date, ids);
   // 札（NSTなど）を付ける人: その日に付けた人、なければ予定表の担当、なければ曜日ごとの担当。場所の決まった札（ミキシング電話番）は、付けた人の置き場所も決める
@@ -655,7 +663,7 @@ function boardBuild_(date, cfg, b) {
     // 土日祝の日直は、いつもの場所ではなくセントラル（調剤製剤課のはじめの場所）に置く
     const auto = kind !== 'work' ? kind : tp ? tp : rest ? central : ids.has(usual) || usual === 'x_etc' ? usual : 'x_none';
     const m = pos[name], ok = m && m.k === kind && (ids.has(m.p) || has_(BOARD_AUTO, m.p));
-    const place = ok ? m.p : auto, atWork = ids.has(place) || place === 'x_none' || (place === 'x_etc' && kind === 'work');
+    const place = ok ? m.p : auto, atWork = ids.has(place) || place === 'x_none' || place === 'x_chu' || (place === 'x_etc' && kind === 'work');
     const o = { name: name, team: String(t[0]), kind: kind, auto: auto, place: place, fix: !!tp, atWork: atWork, moved: place !== auto, memo: memo[name] || '',
       color: pc.color || 'white', phone: pc.phone || '', hours: pc.hours || '', duty: mk === '○' ? '日直' : mk === '残' ? '残り当番' : '', off: '', until: '', diff: '' };
     const h = parseHourly_(mk);
