@@ -162,7 +162,7 @@ const ACTIONS = {
   // fresh＝勤務管理アプリをすぐに読み直す
   boardView: { run: (me, p) => {
     const date = boardDate_(p.date);
-    if (p.fresh) CacheService.getScriptCache().remove('day_' + date);
+    if (p.fresh) ['day_' + date, 'hols'].forEach(k => CacheService.getScriptCache().remove(k));
     return boardView_(me, date);
   } },
 
@@ -176,6 +176,7 @@ const ACTIONS = {
   // 1回の操作（動かす・ひとこと・札・付箋など）。ほかの人の操作を消さないように、変えたところだけを受け取って重ねる
   boardDo: { run: (me, p) => withLock_(() => {
     const date = boardDate_(p.date), cfg = boardCfg_();
+    if (!viewOk_(me, cfg)) throw new Error('配置表は準備中のため、まだ動かせません。');
     if (!boardCanEdit_(me, cfg)) throw new Error('配置表を動かせるのは、' + BOARD_EDIT[cfg.editBy] + 'です。');
     if (date < todayJst_()) throw new Error('過ぎた日の配置は変えられません。');
     if (p.op === 'noteAdd' || p.op === 'noteDel') {
@@ -251,16 +252,48 @@ const ACTIONS = {
     return cfg;
   }) },
 
-  // 予定表（週ごとのローテーション・日ごとの担当）
-  rotaGet: { role: 'sysadmin', run: () => { const c = boardCfg_(); return { rota: rota_(), places: c.places, tags: c.tags.map(t => ({ id: t.id, text: t.text })), teams: kinmuDay_(todayJst_()).teams, holidays: HOLIDAYS, today: todayJst_() }; } },
-  rotaSave: { role: 'sysadmin', run: (me, p) => withLock_(() => {
-    const r = rotaClean_(p.rota || {}, boardCfg_());
-    docPut_('rota', r);
-    SpreadsheetApp.flush();   // 書き込みを済ませてからキャッシュを消す
-    CacheService.getScriptCache().remove('rota');
-    boardTouch_();
-    log_(me, '配置表の予定表', '週' + Object.keys(r.week).length + '・日' + Object.keys(r.day).length);
-    return r;
+  // 予定表。中身を変えられるのは、その表を作る人（editors）とシステム管理者だけ（ほかの表は見るだけ）
+  rotaGet: { run: me => { rotaNeed_(me); return rotaView_(me); } },
+  rotaSave: { run: (me, p) => withLock_(() => {
+    const r = rotaRead_(), i = r.sheets.findIndex(x => x.id === String(p.id)), old = r.sheets[i];
+    if (!old) throw new Error('この予定表は消されています。画面を開き直してください。');
+    if (!rotaCan_(me, old)) throw new Error('「' + old.title + '」を変えられるのは、この表を作る人とシステム管理者だけです。');
+    if (Number(p.rev) !== old.rev) throw new Error('ほかの人（' + (old.by || '') + 'さん）が先にこの表を保存したため、保存できませんでした。画面を開き直して、もう一度入れてください。');
+    const x = r.sheets[i] = Object.assign({}, old, rotaClean_(p.sheet || {}, boardCfg_(), old, hasRole_(me, 'sysadmin')));
+    r.sheets.forEach(o => { if (o !== x && o.kind === 'week' && x.kind === 'week') { const n = o.people.find(q => x.people.indexOf(q) >= 0); if (n) throw new Error(n + 'さんは「' + o.title + '」の表に入っています。同じ人を2つの週ごとの表には入れられません。'); } });
+    rotaPut_(me, r, x, '保存');
+    return rotaView_(me);
+  }) },
+  // システム管理者: 表を足す・消す、名前と作る人を決める、人を別の週ごとの表へ移す
+  rotaSheet: { role: 'sysadmin', run: (me, p) => withLock_(() => {
+    const r = rotaRead_(), title = String(p.title || '').trim().slice(0, 30), x = r.sheets.find(q => q.id === String(p.id));
+    if (p.op !== 'add' && !x) throw new Error('この予定表は消されています。画面を開き直してください。');
+    if (p.op === 'add') {
+      if (!title) throw new Error('表の名前を入れてください。');
+      if (r.sheets.length >= 15) throw new Error('予定表は15個までです。');
+      const s = rotaNew_('s' + Utilities.getUuid().slice(0, 8), title, p.kind === 'day' ? 'day' : 'week');
+      r.sheets.push(s);
+      rotaPut_(me, r, s, '表を足す');
+      return Object.assign(rotaView_(me), { added: s.id });
+    }
+    if (p.op === 'edit') {
+      if (!title) throw new Error('表の名前を入れてください。');
+      const ed = (Array.isArray(p.editors) ? p.editors : []).map(n => String(n).trim().slice(0, 30)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 20);
+      x.title = title; x.editors = ed;
+      rotaPut_(me, r, x, '作る人: ' + (ed.join('、') || 'なし'));
+    } else if (p.op === 'del') {
+      r.sheets = r.sheets.filter(q => q !== x);
+      rotaPut_(me, r, x, '表を消す');
+    } else if (p.op === 'move') {
+      const to = r.sheets.find(q => q.id === String(p.to)), n = String(p.name);
+      if (!to || to === x || to.kind !== 'week' || x.kind !== 'week' || x.people.indexOf(n) < 0) throw new Error('移せませんでした。画面を開き直してください。');
+      x.people = x.people.filter(q => q !== n);
+      if (to.people.indexOf(n) < 0) to.people.push(n);
+      Object.keys(x.week).forEach(w => { if (!has_(x.week[w], n)) return; (to.week[w] = to.week[w] || {})[n] = x.week[w][n]; delete x.week[w][n]; });
+      to.rev++;
+      rotaPut_(me, r, x, n + 'さんを「' + to.title + '」へ移す');
+    } else throw new Error('不明な操作です。');
+    return rotaView_(me);
   }) },
 
   // この日の配置を、出勤の人の「いつもの場所」として覚える（はじめに全員をホワイトボードどおりに置いてから使う）
@@ -302,11 +335,12 @@ function requireSession_(token) {
   return me;
 }
 // 開ける人（準備中はシステム管理者だけ、などを「設定」で決める）
+// 配置表を開けるのは、設定の「開ける人」と、予定表を作る人（準備中でも予定を入れられるように）
 function checkOpen_(me) {
-  const v = boardCfg_().viewBy;
-  if (v === 'all' || hasRole_(me, 'sysadmin') || (v === 'approver' && hasRole_(me, 'approver'))) return;
+  if (viewOk_(me, boardCfg_()) || rotaMine_(me).length) return;
   throw new Error('配置表は準備中のため、まだログインできません。');
 }
+function viewOk_(me, cfg) { return cfg.viewBy === 'all' || hasRole_(me, 'sysadmin') || (cfg.viewBy === 'approver' && hasRole_(me, 'approver')); }
 function hasRole_(u, role) { return u.roles.indexOf(role) >= 0; }
 function profile_(u) { return { id: u.id, name: u.name, team: u.team, roles: String(u.roles || '').split(',').filter(Boolean) }; }
 function isStaffNo_(id) {
@@ -381,7 +415,7 @@ function kinmuDay_(date) {
     kinmuRows_('users').filter(u => u.active === '1' && u.team).forEach(u => { (map[u.team] = map[u.team] || []).push(u.name); });
     teams = Object.keys(map).map(k => [k, map[k]]);
   }
-  const hol = conf ? (conf.holidays || {})[date] : HOLIDAYS[date];
+  const hol = kinmuHolidays_(docs)[date] || (conf && (conf.holidays || {})[date]);
   const day = { label: conf ? conf.label : '', provisional: !!(conf && conf.provisional), rest: weekend || !!hol, holiday: hol || '',
     teams: teams.map(t => [String(t[0]), (t[1] || []).map(String)]), marks: marks, leaves: leaves };
   day.ver = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(day), Utilities.Charset.UTF_8).slice(0, 6).map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
@@ -390,6 +424,23 @@ function kinmuDay_(date) {
   return day;
 }
 // 終わった期間の確定版（あとで確定したものを優先し、同じ期間なら新しい版）
+// 休日の一覧 {日付: 名前}。国民の祝日に、勤務表作成アプリの「祝日扱い」（病院創立記念日など）と、確定版の休日を重ねる
+function kinmuHolidays_(docs) {
+  const cache = CacheService.getScriptCache(), hit = cache.get('hols');
+  if (hit) return JSON.parse(hit);
+  docs = docs || kinmuRows_('docs');
+  const out = {}, add = (d, n) => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !out[d]) out[d] = String(n || '休日'); };
+  Object.keys(HOLIDAYS).forEach(d => add(d, HOLIDAYS[d]));
+  let st = null;
+  // 勤務表の保存と重なって読めなかったときは、前に読んだ内容を使う
+  try { st = (kinmuDoc_(docs, 'state') || {}).settings || {}; } catch (e) { const last = cache.get('hols_last'); if (last) return JSON.parse(last); }
+  const s = st || {}, names = s.custom_holiday_names || {};
+  (Array.isArray(s.custom_holidays) ? s.custom_holidays : []).forEach(d => { if (names[d]) add(d, names[d]); });
+  ['confirmed', 'confirmedPrev'].forEach(k => { const h = (kinmuDoc_(docs, k) || {}).holidays || {}; Object.keys(h).forEach(d => add(d, h[d])); });
+  (Array.isArray(s.custom_holidays) ? s.custom_holidays : []).forEach(d => add(d));
+  if (st) { cache.put('hols', JSON.stringify(out), DAY_CACHE_SECONDS); cache.put('hols_last', JSON.stringify(out), SESSION_SECONDS); }
+  return out;
+}
 function kinmuPast_(has) {
   const rows = kinmuRows_('archives').filter(r => String(r.key).indexOf('confirmed:') === 0), keys = {};
   rows.forEach(r => { keys[r.key] = 1; });
@@ -478,49 +529,79 @@ function boardUp2_(old) {
   c.places = P; c.v = 2;
   return c;
 }
-// 予定表 {people: [週ごとの表に出す名前], week: {月曜の日付: {名前: 場所id}}, cols: [{id, title, to: 場所id か tag:札id}], day: {日付: {列id: 名前}}}
+// 予定表 {v: 2, sheets: [{id, title, kind: week か day, editors: [作る人の名前], rev, at, by, people, week, cols, day}]}
+// week の表は people: [表に出す名前]・week: {月曜の日付: {名前: 場所id}}、day の表は cols: [{id, title, to: 場所id か tag:札id}]・day: {日付: {列id: 名前}} を使う
+function rotaNew_(id, title, kind) { return { id: id, title: title, kind: kind, editors: [], rev: 1, at: '', by: '', people: [], week: {}, cols: [], day: {} }; }
+// 前の形（表が1つだけで、作る人がない）は、読むときに週ごと・日ごとの2つの表に直す
+function rotaUp_(r) {
+  if (r && Array.isArray(r.sheets)) return r;
+  const o = r || {};
+  return { v: 2, sheets: [Object.assign(rotaNew_('s1', '週ごとのローテーション', 'week'), { people: o.people || [], week: o.week || {} }),
+    Object.assign(rotaNew_('s2', '日ごとの担当', 'day'), { cols: o.cols || [], day: o.day || {} })] };
+}
+function rotaRead_() { return rotaUp_(docGet_('rota')); }
 function rota_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('rota');
+  const cache = CacheService.getScriptCache(), hit = cache.get('rota2');
   if (hit) return JSON.parse(hit);
-  const r = docGet_('rota') || { people: [], week: {}, cols: [], day: {} };
-  try { cache.put('rota', JSON.stringify(r), SESSION_SECONDS); } catch (e) { /* 大きすぎるときは毎回シートから読む */ }
+  const r = rotaRead_();
+  try { cache.put('rota2', JSON.stringify(r), SESSION_SECONDS); } catch (e) { /* 大きすぎるときは毎回シートから読む */ }
   return r;
 }
-function rotaClean_(r, cfg) {
+function rotaPut_(me, r, x, what) {
+  x.rev++; x.at = new Date().toISOString(); x.by = me.name;
+  docPut_('rota', r);
+  SpreadsheetApp.flush();   // 書き込みを済ませてからキャッシュを消す
+  CacheService.getScriptCache().remove('rota2');
+  boardTouch_();
+  log_(me, '配置表の予定表', '「' + x.title + '」' + what);
+}
+function rotaCan_(me, x) { return hasRole_(me, 'sysadmin') || (x.editors || []).indexOf(me.name) >= 0; }
+function rotaMine_(me) { return rota_().sheets.filter(x => rotaCan_(me, x)); }
+function rotaNeed_(me) { if (!hasRole_(me, 'sysadmin') && !rotaMine_(me).length) throw new Error('予定表を開けるのは、予定表を作る人とシステム管理者だけです。'); }
+function rotaView_(me) {
+  const c = boardCfg_(), admin = hasRole_(me, 'sysadmin'), teams = kinmuDay_(todayJst_()).teams;
+  return { sheets: rotaRead_().sheets.map(x => Object.assign({}, x, { can: rotaCan_(me, x) })), admin: admin, places: c.places, tags: c.tags.map(t => ({ id: t.id, text: t.text })),
+    teams: teams, holidays: kinmuHolidays_(), today: todayJst_(),
+    staff: admin ? kinmuRows_('users').filter(u => u.active === '1').map(u => u.name) : [] };
+}
+// 1つの表の中身の確認。日ごとの表の列（置く場所・付ける札）を変えられるのは、システム管理者だけ
+function rotaClean_(r, cfg, old, admin) {
   const str = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n), ids = new Set(cfg.places.map(p => p.id)), tags = new Set(cfg.tags.map(t => 'tag:' + t.id));
   const okDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && daysBetween_(d, todayJst_()) < 400;   // 1年より前の予定は消す
-  const people = (Array.isArray(r.people) ? r.people : []).map(n => str(n, 30)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 60);
-  const cols = (Array.isArray(r.cols) ? r.cols : []).slice(0, 12).map(c => ({ id: str(c.id, 16), title: str(c.title, 30), to: str(c.to, 20) }));
-  cols.forEach(c => {
-    if (!/^[A-Za-z0-9]{1,16}$/.test(c.id) || !c.title) throw new Error('日ごとの担当の列に、名前を入れてください。');
-    if (!ids.has(c.to) && !tags.has(c.to)) throw new Error('日ごとの担当の「' + c.title + '」で、置く場所か付ける札を選んでください。');
+  const week = {}, day = {};
+  if (old.kind === 'week') {
+    const people = (Array.isArray(r.people) ? r.people : []).map(n => str(n, 30)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 60);
+    Object.keys(r.week || {}).filter(d => okDate(d) && dowOf_(d) === 1).forEach(d => {
+      const o = {};
+      people.forEach(n => { const v = has_(r.week[d] || {}, n) ? str(r.week[d][n], 16) : ''; if (ids.has(v)) o[n] = v; });
+      if (Object.keys(o).length) week[d] = o;
+    });
+    return { people: people, week: week };
+  }
+  const cols = !admin ? old.cols : (Array.isArray(r.cols) ? r.cols : []).slice(0, 12).map(c => ({ id: str(c.id, 16), title: str(c.title, 30), to: str(c.to, 20) }));
+  if (admin) cols.forEach(c => {
+    if (!/^[A-Za-z0-9]{1,16}$/.test(c.id) || !c.title) throw new Error('列に名前を入れてください。');
+    if (!ids.has(c.to) && !tags.has(c.to)) throw new Error('「' + c.title + '」の列で、置く場所か付ける札を選んでください。');
   });
   if (new Set(cols.map(c => c.id)).size !== cols.length) throw new Error('同じ番号の列があります。予定表を開き直してください。');
-  const week = {}, day = {};
-  Object.keys(r.week || {}).filter(d => okDate(d) && dowOf_(d) === 1).forEach(d => {
-    const o = {};
-    people.forEach(n => { const v = has_(r.week[d] || {}, n) ? str(r.week[d][n], 16) : ''; if (ids.has(v)) o[n] = v; });
-    if (Object.keys(o).length) week[d] = o;
-  });
   Object.keys(r.day || {}).filter(okDate).forEach(d => {
     const o = {};
     cols.forEach(c => { const v = str((r.day[d] || {})[c.id], 30); if (v) o[c.id] = v; });
     if (Object.keys(o).length) day[d] = o;
   });
-  return { people: people, week: week, cols: cols, day: day };
+  return { cols: cols, day: day };
 }
-// その日の予定 {place: {名前: 場所id}, tags: {札id: 名前}, list: [日ごとの担当の {place, name}]}。日ごとの担当は、週ごとのローテーションより先に使う
+// その日の予定 {place: {名前: 場所id}, tags: {札id: 名前}, list: [日ごとの担当の {place, name}]}。日ごとの表は、週ごとの表より先に使う
 function rotaOf_(date, ids) {
-  const r = rota_(), o = { place: {}, tags: {}, list: [] }, wk = (r.week || {})[addDays_(date, -((dowOf_(date) + 6) % 7))] || {}, dy = (r.day || {})[date] || {};
-  Object.keys(wk).forEach(n => { if (ids.has(wk[n])) o.place[n] = wk[n]; });
-  const set = {};
-  (r.cols || []).forEach(c => {
+  const sheets = rota_().sheets, mon = addDays_(date, -((dowOf_(date) + 6) % 7)), o = { place: {}, tags: {}, list: [] }, set = {};
+  sheets.filter(x => x.kind === 'week').forEach(x => { const wk = x.week[mon] || {}; Object.keys(wk).forEach(n => { if (ids.has(wk[n]) && !has_(o.place, n)) o.place[n] = wk[n]; }); });
+  sheets.filter(x => x.kind === 'day').forEach(x => { const dy = x.day[date] || {}; x.cols.forEach(c => {
     const n = dy[c.id];
     if (!n) return;
-    if (c.to.indexOf('tag:') === 0) { o.tags[c.to.slice(4)] = n; return; }
-    if (!ids.has(c.to) || has_(set, n)) return;   // 同じ人が2つの場所に入っていたら、左の列の場所
+    if (c.to.indexOf('tag:') === 0) { if (!has_(o.tags, c.to.slice(4))) o.tags[c.to.slice(4)] = n; return; }
+    if (!ids.has(c.to) || has_(set, n)) return;   // 同じ人が2つの場所に入っていたら、先の表・左の列の場所
     set[n] = 1; o.place[n] = c.to; o.list.push({ place: c.to, name: n });
-  });
+  }); });
   return o;
 }
 function boardPutCfg_(cfg) {
@@ -529,7 +610,8 @@ function boardPutCfg_(cfg) {
   CacheService.getScriptCache().remove('cfg5');
   boardTouch_();
 }
-function boardCanEdit_(me, cfg) { return cfg.editBy === 'all' || hasRole_(me, 'approver') || hasRole_(me, 'sysadmin'); }
+// 予定表を作るために入れるだけの人（開ける人に入っていない人）は、配置表は見るだけ
+function boardCanEdit_(me, cfg) { return viewOk_(me, cfg) && (cfg.editBy === 'all' || hasRole_(me, 'approver') || hasRole_(me, 'sysadmin')); }
 function boardRow_(key) {
   const r = rows_('boards').find(x => x.date === key) || { date: key, text: '' };
   let data = {};
@@ -596,7 +678,7 @@ function boardView_(me, date) {
   const cfg = boardCfg_(), row = boardRow_(date), v = boardBuild_(date, cfg, row.data), today = todayJst_();
   return { stamp: own + '.' + v.day.ver, readAt: v.day.readAt, date: date, today: today, dow: dowOf_(date), rest: v.rest, holiday: v.day.holiday,
     schedule: v.day.label ? { label: v.day.label, provisional: v.day.provisional } : null,
-    canEdit: date >= today && boardCanEdit_(me, cfg), canSetup: hasRole_(me, 'sysadmin'),
+    canEdit: date >= today && boardCanEdit_(me, cfg), canSetup: hasRole_(me, 'sysadmin'), canRota: rotaMine_(me).length > 0,
     areas: BOARD_AREAS, auto: BOARD_AUTO, places: cfg.places, people: v.people, tags: v.tags, away: v.away, cover: row.data.cover || {},
     notes: (boardRow_('notes').data.list || []).filter(n => n.from <= date && date <= n.to),
     updatedAt: row.row.updatedAt || '', by: row.row.by || '' };
