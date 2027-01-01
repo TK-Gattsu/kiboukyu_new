@@ -142,6 +142,10 @@ h3.st { font-size: 14px; color: var(--blue); margin: 14px 0 4px; }
 .bd-m.sel, .bd-t.sel { outline: .2em solid var(--orange); outline-offset: .08em; }
 .bd-t { display: inline-block; background: #FFE94A; color: #222; border: 1px solid #C9B51F; border-radius: 3px; font-size: .78em; font-weight: bold; padding: .12em .4em; margin: 1px; line-height: 1.3; }
 .bd-m .bd-t { display: block; margin: 0; border-width: 1px 0 0; border-radius: 0; font-size: .78em; }
+table.rt { max-width: 100%; }
+#rt-day th input, #rt-day th select { display: block; margin-bottom: 4px; }
+table.rt td.none { background: #F4F4F4; color: #999; }
+.bd-aw { color: var(--red); border: 1px dashed var(--red); border-radius: 4px; font-size: .8em; font-weight: bold; padding: .15em .45em; }
 .bd-t .aw { color: var(--red); }
 .bd-tray { display: flex; flex-wrap: wrap; gap: .3em; justify-content: flex-end; align-items: center; margin-top: .6em; min-height: 1.8em; }
 .bd-tray .hint { font-size: .78em; }
@@ -248,6 +252,28 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
   </div>
 </section>
 
+<!-- 予定表 -->
+<section id="v-rota" style="display:none;">
+  <div style="max-width:1100px; margin:0 auto; padding:16px;">
+    <button class="back" onclick="leaveRota()">← 今日の配置表に戻る</button>
+    <div class="card">
+      <h2>配置表の予定表<span class="lim">システム管理者だけに表示</span></h2>
+      <p class="hint">週ごとのローテーションと、日ごとの担当を入れておくと、その人が出勤の日は自動でその場所に置かれます。決める順番は、札の場所（ミキシング電話番）→ 日ごとの担当 → 週ごとのローテーション → いつもの場所 です。変えたら、下の「保存」を押してください。</p>
+      <div class="toolbar">
+        <button class="btn btn-gray btn-sm" onclick="exportRota()">予定表をファイルに書き出す</button>
+        <button class="btn btn-gray btn-sm" onclick="document.getElementById('rt-file').click()">予定表をファイルから読み込む</button>
+        <input type="file" id="rt-file" accept=".json" style="display:none;" onchange="importRota(this)">
+      </div>
+      <div id="rt-body"></div>
+      <div class="err" id="rt-err"></div>
+      <div class="toolbar" style="margin-top:10px;">
+        <button class="btn btn-green" onclick="saveRota()">保存</button>
+        <span class="hint" id="rt-dirty"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- 使い方 -->
 <section id="v-help" style="display:none;">
   <div style="max-width:900px; margin:0 auto; padding:16px;">
@@ -277,6 +303,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
           <li>配置表の下の「<b>設定</b>」で、場所の名前・内線番号、スタッフのマグネットの色・内線・勤務時間、札（NSTなど）を決めて「保存」します。場所と札は「上へ」「下へ」で並べ替えられます。</li>
           <li>病棟の「<b>兼任の組</b>」は、空いた病棟をどこの人が兼任するかの組み合わせです。空欄なら同じ階どうしです。階の数字（7A は 3）か、病棟の名前（NICU は 4A）を入れると変えられます。配置表では、同じ組の病棟が縦に1列に並びます。</li>
           <li>「いつもの場所」は、平日の配置表に戻り、全員をホワイトボードどおりに動かしてから「<b>この配置を「いつもの場所」にする</b>」を押すと、まとめて覚えられます。次の日からは、出勤の人が自動でそこに置かれます。</li>
+          <li><b>予定表</b>：配置表の下の「予定表」で、<b>週ごとのローテーション</b>（調剤室・注射管理室・ミキシングなど）と、<b>日ごとの担当</b>（APS・支援センターなど）を月ごとに入れられます。その人が出勤の日は、自動でその場所に置かれます。決める順番は、札の場所（ミキシング電話番）→ 日ごとの担当 → 週ごとのローテーション → いつもの場所です。配置表で動かした分は、その日だけ優先されます。予定表で場所が決まっている人は、「この配置を「いつもの場所」にする」や「前の平日の配置を写す」では変わりません。</li>
           <li>曜日で場所が変わる人（外来ケモ室など）は、設定の表で、その曜日だけ別の場所を選びます。札も、曜日ごとの担当を決めておけます。</li>
           <li>配置表を動かせる人は、「ログインした人はだれでも」か「承認者・システム管理者だけ」から選べます。</li>
           <li>勤務管理アプリでチームや名前を変えたときは、勤務表を確定し直すと配置表にも反映されます。新しい人は「場所が決まっていない人」に出るので、動かすか、設定で場所を決めてください。</li>
@@ -300,7 +327,7 @@ function storeSet(k, v) { try { if (v === null) sessionStorage.removeItem(k); el
 
 // 処理中の表示。裏で自動的に行うもの（動かした分の保存・変わったかの確認）は覆わず、上の細い線だけ出す
 const BUSY_QUIET = { boardPoll: 1, boardDo: 1 };
-const BUSY_LABEL = { login: 'ログインしています', logout: 'ログアウトしています', boardCfgSave: '保存しています', boardSetBase: '覚えています' };
+const BUSY_LABEL = { login: 'ログインしています', logout: 'ログアウトしています', boardCfgSave: '保存しています', rotaSave: '保存しています', boardSetBase: '覚えています' };
 let BUSY_N = 0, BUSY_T1 = null, BUSY_T2 = null, BUSY_OFF_AT = 0;
 function busyOn(name) {
   document.getElementById('busy').style.display = 'block';
@@ -533,7 +560,8 @@ function renderBoard() {
   const phone = p => p.phone ? '<small>' + esc(p.phone) + '</small>' : '';
   // 場所の決まった札（ミキシング電話番）は、だれにも付いていない間、その場所の中に置く
   const own = id => BD.tags.filter(t => t.place === id);
-  const inner = id => '<div class="bd-ms">' + mags(id) + own(id).filter(t => !t.name).map(boardTagHtml).join('') + '</div>';
+  const gone = id => (BD.away || []).filter(a => a.place === id).map(a => '<span class="bd-aw">' + esc(a.name) + 'さん不在</span>').join('');   // 予定表の担当が休み
+  const inner = id => '<div class="bd-ms">' + mags(id) + own(id).filter(t => !t.name).map(boardTagHtml).join('') + gone(id) + '</div>';
   const box = (p, cls) => '<div class="bd-p ' + (cls || '') + '" data-p="' + esc(p.id) + '"' + (own(p.id).length ? ' data-tray="1"' : '') + '><div class="hd"><span class="bd-lb">' + esc(p.name) + phone(p) + '</span></div>' + inner(p.id) + '</div>';
   const area = a => BD.places.filter(p => p.area === a), row = (a, cls) => area(a).length ? '<div class="bd-row ' + (cls || '') + '">' + area(a).map(p => box(p)).join('') + '</div>' : '';
   const auto = (id, cls) => box({ id: id, name: BD.auto[id], phone: '' }, 'auto ' + (cls || ''));
@@ -561,7 +589,7 @@ function renderBoard() {
     '<div class="bd-l">' + (area('top').length || team ? '<div class="bd-row">' + boxes('top') + team + '</div>' : '') +
     '<div class="bd-ward"><span class="bd-lb">' + esc(BD.areas.ward) + '</span><div class="bd-wg' + (byCol ? ' col" style="grid-template-columns:repeat(' + cols.length + ', minmax(0, 1fr));' : '') + '">' +
     wards.map((p, i) => '<div class="bd-w" data-p="' + esc(p.id) + '"' + cell(i) + '><span class="lb">' + esc(p.name) + phone(p) + '</span><div class="bd-ms">' +
-      (mags(p.id) || vac(p)) + '</div></div>').join('') + '</div>' +
+      (mags(p.id) || vac(p)) + gone(p.id) + '</div></div>').join('') + '</div>' +
     (anyTray ? '<div class="bd-tray" data-tray="1"><span class="hint">札の置き場</span>' + tray.map(boardTagHtml).join('') + '</div>' : '') + '</div></div></div>' +
     '<div class="bd-row">' + ['x_ake', 'x_iri', 'x_furi', 'x_yu', 'x_out', 'x_etc'].map(id => auto(id, id === 'x_out' || id === 'x_etc' ? 'out' : '')).join('') + '</div>';
   // 土日祝の休みの人
@@ -571,7 +599,7 @@ function renderBoard() {
   document.getElementById('bd-foot').innerHTML = (BD.schedule ? '勤務表「' + esc(BD.schedule.label) + '」（承認された勤務変更を含む）をもとにしています。' : '') +
     (BD.readAt ? '（' + esc(fmtDateTime(BD.readAt).slice(11)) + ' に読み取り。勤務管理アプリでの変更は、2分ほどで反映されます）' : '') +
     (BD.canEdit ? '名前をつかんで動かすか、名前を押してから置く場所を押します。配置表で動かしても、勤務表は変わりません。' : BD.date < BD.today ? '過ぎた日は見るだけです。' : '見るだけの表示です。') +
-    (BD.canSetup ? '<div class="toolbar" style="margin-top:8px;">' + lim(LIM_AD) + '<button class="btn btn-sm" data-a="set">設定</button>' +
+    (BD.canSetup ? '<div class="toolbar" style="margin-top:8px;">' + lim(LIM_AD) + '<button class="btn btn-sm" data-a="set">設定</button><button class="btn btn-sm" data-a="rota">予定表</button>' +
       (BD.canEdit && !BD.rest ? '<button class="btn btn-sm" data-a="base">この配置を「いつもの場所」にする</button>' : '') + '</div>' : '');
   document.querySelectorAll('#bd-foot [data-a]').forEach(b => { b.onclick = () => boardAct(b.dataset.a); });
   renderBoardPanel(typing);
@@ -645,6 +673,7 @@ async function boardAct(a) {
   if (a === 'full') { boardFull(!document.body.classList.contains('bd-full')); renderBoard(); }
   if (a === 'fresh') openBoard(true);
   if (a === 'set') show('boardset');
+  if (a === 'rota') show('rota');
   if (a === 'prev' && confirm('前の平日の置き場所を、' + mdw(BD.date) + 'に出勤の人に写します。この日にすでに動かした人の場所も変わります。よろしいですか？')) boardDo('copyPrev', {});
   if (a === 'reset' && confirm('この日（' + mdw(BD.date) + '）に動かした分・書き込み・札を、すべて取り消して勤務表どおりに戻します。よろしいですか？')) boardDo('resetAll', {});
   if (a === 'note') openBoardNote();
@@ -817,6 +846,120 @@ async function saveBoardCfg() {
   try { BS.cfg = await call('boardCfgSave', { cfg: BS.cfg }); BS.dirty = false; renderBoardSet(); alert('保存しました。'); }
   catch (e) { document.getElementById('bs-err').textContent = e.message; }
 }
+/* ---- 予定表（システム管理者）---- */
+let RT = null;    // {rota, places, tags, teams, holidays, today, month: 'YYYY-MM', dirty}
+async function loadRota() {
+  document.getElementById('rt-body').innerHTML = '<p class="hint">読み込み中…</p>';
+  document.getElementById('rt-err').textContent = '';
+  try { const m = RT ? RT.month : ''; RT = await call('rotaGet'); RT.month = m || RT.today.slice(0, 7); RT.dirty = false; renderRota(); }
+  catch (e) { document.getElementById('rt-body').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+function leaveRota() {
+  if (RT && RT.dirty && !confirm('保存していない変更があります。保存しないで戻りますか？')) return;
+  show('board');
+}
+function rtDirty() { RT.dirty = true; document.getElementById('rt-dirty').textContent = '保存していない変更があります。'; }
+function rtDow(d) { const a = d.split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]).getDay(); }
+// その月の平日（祝日も休みの印を付けて入れる）と、平日のある週の月曜日。月初の週は前の月の月末と同じ週になることがある
+function rtDays() {
+  const out = [];
+  for (let d = RT.month + '-01'; d.slice(0, 7) === RT.month; d = addDaysC(d, 1)) if (rtDow(d) % 6) out.push(d);
+  return out;
+}
+function rtWeeks() { const w = []; rtDays().forEach(d => { const m = addDaysC(d, 1 - rtDow(d)); if (w.indexOf(m) < 0) w.push(m); }); return w; }
+function renderRota() {
+  const r = RT.rota, names = [].concat.apply([], RT.teams.map(t => t[1])), weeks = rtWeeks(), ym = RT.month.split('-').map(Number);
+  const opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (v === (cur || '') ? ' selected' : '') + '>' + esc(t) + '</option>';
+  const people = cur => opt('', '', cur) + (cur && names.indexOf(cur) < 0 ? opt(cur, cur + '（名簿にいない）', cur) : '') + names.map(n => opt(n, n, cur)).join('');
+  // 調剤製剤課の場所を先に出す
+  const P = RT.places.filter(p => p.area === 'disp').concat(RT.places.filter(p => p.area !== 'disp'));
+  let h = '<div class="toolbar" style="margin:12px 0 4px;"><button class="btn btn-gray btn-sm" data-m="-1" aria-label="前の月">◀</button><b style="font-size:17px;">' + ym[0] + '年' + ym[1] + '月</b><button class="btn btn-gray btn-sm" data-m="1" aria-label="次の月">▶</button></div>';
+  h += '<h3 class="st">週ごとのローテーション</h3><p class="hint">月をまたぐ週は、前の月の最後の週と次の月の1週目が同じ欄です（片方を変えると、もう片方も変わります）。空欄の週は「いつもの場所」に置かれます。</p>' +
+    '<div class="scroll"><table class="bs rt" id="rt-week"><tr><th>名前</th>' + weeks.map((w, i) => '<th>' + (i + 1) + '週目<br><span style="font-weight:normal;">' + md(w) + '〜' + md(addDaysC(w, 4)) + '</span></th>').join('') + '<th></th></tr>' +
+    r.people.map((n, i) => '<tr><td><b>' + esc(n) + '</b>' + (names.indexOf(n) < 0 ? '<br><span class="err">名簿にいない</span>' : '') + '</td>' + weeks.map(w => '<td><select data-w="' + w + '" data-n="' + esc(n) + '" aria-label="' + esc(n + ' ' + md(w) + 'の週') + '">' + opt('', '', (r.week[w] || {})[n]) + P.map(p => opt(p.id, p.name, (r.week[w] || {})[n])).join('') + '</select></td>').join('') +
+      '<td><button class="btn btn-gray btn-sm" data-pdel="' + i + '">消す</button></td></tr>').join('') +
+    '</table></div><p><select id="rt-padd" style="width:auto;" aria-label="人を足す">' + opt('', '＋ 人を足す…', '') + names.filter(n => r.people.indexOf(n) < 0).map(n => opt(n, n, '')).join('') + '</select></p>';
+  h += '<h3 class="st">日ごとの担当（APS・支援センターなど）</h3><p class="hint">列ごとに、置く場所か、付ける札を選びます。担当の人が休みの日は、その場所に「○○さん不在」と出ます。</p>' +
+    '<div class="scroll"><table class="bs rt" id="rt-day"><tr><th>日</th>' + r.cols.map((c, i) => '<th><input type="text" data-ct="' + i + '" value="' + esc(c.title) + '" maxlength="30" aria-label="列の名前"><select data-cto="' + i + '" aria-label="置く場所・付ける札">' + opt('', '（選んでください）', c.to) +
+      RT.tags.map(t => opt('tag:' + t.id, '札：' + t.text, c.to)).join('') + RT.places.map(p => opt(p.id, '場所：' + p.name, c.to)).join('') + '</select><button class="btn btn-gray btn-sm" data-cdel="' + i + '">列を消す</button></th>').join('') + '</tr>' +
+    (r.cols.length ? rtDays().map(d => '<tr><td>' + esc(mdw(d)) + '</td>' + (RT.holidays[d] ? '<td class="none" colspan="' + r.cols.length + '">' + esc(RT.holidays[d]) + '</td>'
+      : r.cols.map(c => '<td><select data-d="' + d + '" data-c="' + esc(c.id) + '" aria-label="' + esc(md(d) + ' ' + c.title) + '">' + people((r.day[d] || {})[c.id]) + '</select></td>').join('')) + '</tr>').join('') : '') +
+    '</table></div><p><button class="btn btn-gray btn-sm" data-cadd="1">＋ 列を足す</button></p>';
+  const el = document.getElementById('rt-body'), tops = Array.from(el.querySelectorAll('.scroll')).map(x => x.scrollTop);
+  el.innerHTML = h;
+  el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = tops[i] || 0; });
+  document.getElementById('rt-dirty').textContent = RT.dirty ? '保存していない変更があります。' : '';
+  const put = (o, a, b, v) => { o[a] = o[a] || {}; if (v) o[a][b] = v; else delete o[a][b]; rtDirty(); };
+  const on = (sel, ev, f) => el.querySelectorAll(sel).forEach(x => { x[ev] = () => f(x); });
+  on('[data-m]', 'onclick', x => { const d = new Date(ym[0], ym[1] - 1 + Number(x.dataset.m), 1); RT.month = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); renderRota(); });
+  on('[data-w]', 'onchange', x => put(r.week, x.dataset.w, x.dataset.n, x.value));
+  on('[data-d]', 'onchange', x => put(r.day, x.dataset.d, x.dataset.c, x.value));
+  on('[data-ct]', 'onchange', x => { r.cols[x.dataset.ct].title = x.value.trim(); rtDirty(); });
+  on('[data-cto]', 'onchange', x => { r.cols[x.dataset.cto].to = x.value; rtDirty(); });
+  on('#rt-padd', 'onchange', x => { if (x.value) { r.people.push(x.value); RT.dirty = true; renderRota(); } });
+  on('[data-pdel]', 'onclick', x => { if (confirm(r.people[x.dataset.pdel] + 'さんを、週ごとのローテーションから消しますか？ ほかの月の分も消えます。')) { r.people.splice(x.dataset.pdel, 1); RT.dirty = true; renderRota(); } });
+  on('[data-cdel]', 'onclick', x => { if (confirm('「' + r.cols[x.dataset.cdel].title + '」の列を消しますか？ ほかの月の分も消えます。')) { r.cols.splice(x.dataset.cdel, 1); RT.dirty = true; renderRota(); } });
+  on('[data-cadd]', 'onclick', () => { const i = bsNewId(r.cols, 'c'); Object.keys(r.day).forEach(d => { delete r.day[d][i]; }); r.cols.push({ id: i, title: '新しい列', to: '' }); RT.dirty = true; renderRota(); });
+}
+async function saveRota() {
+  if (!RT) return;
+  document.getElementById('rt-err').textContent = '';
+  try { RT.rota = await call('rotaSave', { rota: RT.rota }); RT.dirty = false; renderRota(); alert('保存しました。'); }
+  catch (e) { document.getElementById('rt-err').textContent = e.message; }
+}
+// ファイルは、場所・札・人を名前で書く {kind, week: {月曜: {名前: 場所}}, cols: [{title, place か tag}], day: {日付: [列の順に名前]}}
+function exportRota() {
+  if (!RT) return;
+  const r = RT.rota, pn = id => (RT.places.find(p => p.id === id) || {}).name || '', week = {}, day = {};
+  Object.keys(r.week).sort().forEach(w => { week[w] = {}; r.people.forEach(n => { if (r.week[w][n]) week[w][n] = pn(r.week[w][n]); }); });
+  Object.keys(r.day).sort().forEach(d => { day[d] = r.cols.map(c => r.day[d][c.id] || ''); });
+  const cols = r.cols.map(c => c.to.indexOf('tag:') === 0 ? { title: c.title, tag: (RT.tags.find(t => 'tag:' + t.id === c.to) || {}).text || '' } : { title: c.title, place: pn(c.to) });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: 'haichi-rota', week: week, cols: cols, day: day }, null, 1)], { type: 'application/json' }));
+  a.download = '配置表の予定表.json';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+// 名簿と字の形だけが違う名前（﨑と崎、髙と高、齋・齊・斎と斉など）や、名字だけの名前も、1人に決まれば同じ人とみなす
+function rtName(n, names) {
+  if (names.indexOf(n) >= 0) return n;
+  const alt = { '\uFA11': '崎', '髙': '高', '齋': '斉', '齊': '斉', '斎': '斉', '澤': '沢', '邊': '辺', '邉': '辺', '濵': '浜', '濱': '浜', '廣': '広' };
+  const f = s => Array.from(String(s)).filter(c => c.trim()).map(c => alt[c] || c).join('');
+  const one = a => a.length === 1 ? a[0] : '';
+  return one(names.filter(x => f(x) === f(n))) || one(names.filter(x => f(x).indexOf(f(n)) === 0));
+}
+function importRota(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file || !RT) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let d = null;
+    try { d = JSON.parse(rd.result); } catch (e) {}
+    if (!d || d.kind !== 'haichi-rota' || !Array.isArray(d.cols)) { alert('配置表の予定表のファイルではありません。'); return; }
+    if (!confirm('ファイルの予定を、今の予定表に足します。同じ週・同じ日の分は、ファイルの内容に置き換わります。よろしいですか？（「保存」を押すまでは、配置表には反映されません）')) return;
+    const r = RT.rota, names = [].concat.apply([], RT.teams.map(t => t[1])), miss = {}, memo = {}, t0 = s => String(s || '').trim();
+    const who = n => { if (!(n in memo)) memo[n] = rtName(n, names); if (!memo[n]) miss['人「' + n + '」'] = 1; return memo[n]; };
+    const place = n => { const p = RT.places.find(x => x.name === t0(n)); if (!p) miss['場所「' + n + '」'] = 1; return p ? p.id : ''; };
+    Object.keys(d.week || {}).forEach(w => Object.keys(d.week[w]).forEach(n => {
+      const x = who(n), p = place(d.week[w][n]);
+      if (!x || !p) return;
+      if (r.people.indexOf(x) < 0) r.people.push(x);
+      r.week[w] = r.week[w] || {}; r.week[w][x] = p;
+    }));
+    const cols = d.cols.map(c => {
+      let to = '';
+      if (c.tag) { const q = RT.tags.find(x => x.text === c.tag) || RT.tags.find(x => x.text.indexOf(c.tag) === 0); if (q) to = 'tag:' + q.id; else miss['札「' + c.tag + '」'] = 1; } else to = place(c.place);
+      let o = r.cols.find(x => x.title === c.title);
+      if (!o) { o = { id: bsNewId(r.cols, 'c'), title: c.title, to: to }; Object.keys(r.day).forEach(k => { delete r.day[k][o.id]; }); r.cols.push(o); } else if (to) o.to = to;
+      return o.id;
+    });
+    Object.keys(d.day || {}).forEach(k => { const o = r.day[k] = r.day[k] || {}; cols.forEach((c, i) => { const n = (d.day[k] || [])[i], x = n ? who(n) : ''; if (x) o[c] = x; else delete o[c]; }); });
+    RT.dirty = true; renderRota();
+    const m = Object.keys(miss);
+    alert(m.length ? '次のものが見つからず、その分は入りませんでした：' + m.join('、') : '読み込みました。内容を確かめて「保存」を押してください。');
+  };
+  rd.readAsText(file);
+}
 function exportBoardCfg() {
   if (!BS) return;
   const a = document.createElement('a');
@@ -848,7 +991,7 @@ function importBoardCfg(input) {
 /* ============================================================
    画面の切り替え・ログイン
    ============================================================ */
-const VIEWS = ['login', 'board', 'boardset', 'help'];
+const VIEWS = ['login', 'board', 'boardset', 'rota', 'help'];
 let CUR_VIEW = null;
 function show(v) {
   if (CUR_VIEW === 'board' && v !== 'board') closeBoard();
@@ -859,6 +1002,7 @@ function show(v) {
     ? esc(ME.name) + '（' + esc(ME.id) + '）' + ME.roles.map(r => ' <span class="role ' + r + '" style="font-size:10px;">' + ROLE_LABELS[r] + '</span>').join('') : '';
   if (v === 'board') openBoard();
   if (v === 'boardset') loadBoardSet();
+  if (v === 'rota') loadRota();
   if (v === 'help') document.querySelectorAll('#v-help .help').forEach(c => { c.style.display = !c.dataset.role || (ME && ME.roles.indexOf(c.dataset.role) >= 0) ? '' : 'none'; });
   window.scrollTo(0, 0);
 }
@@ -867,7 +1011,7 @@ const VIEW_TEMPLATES = {};
 function forceLogin(msg) {
   TOKEN = null; ME = null; storeSet('haichi_token', null);
   VIEWS.forEach(v => { if (v !== 'login') document.getElementById('v-' + v).innerHTML = VIEW_TEMPLATES[v]; });
-  BD = null; BD_DATE = ''; BD_SEL = null; BD_NOTE = false; BS = null;
+  BD = null; BD_DATE = ''; BD_SEL = null; BD_NOTE = false; BS = null; RT = null;
   show('login');
   document.getElementById('li-err').textContent = msg || '';
 }

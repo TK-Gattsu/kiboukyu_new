@@ -230,7 +230,7 @@ const ACTIONS = {
       const prev = boardBuild_(d, cfg, boardRow_(d).data), isWork = id => cfg.places.some(q => q.id === id);
       view.people.forEach(x => {
         const y = prev.people.find(q => q.name === x.name);
-        if (x.kind !== 'work' || !y || !isWork(y.place) || x.tagAt || y.tagAt) return;   // 札で場所が決まった人は写さない
+        if (x.kind !== 'work' || !y || !isWork(y.place) || x.fix || y.fix) return;   // 札・予定表で場所が決まった人は写さない
         if (y.place === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: y.place, k: x.kind };
       });
     } else throw new Error('不明な操作です。');
@@ -251,13 +251,25 @@ const ACTIONS = {
     return cfg;
   }) },
 
+  // 予定表（週ごとのローテーション・日ごとの担当）
+  rotaGet: { role: 'sysadmin', run: () => { const c = boardCfg_(); return { rota: rota_(), places: c.places, tags: c.tags.map(t => ({ id: t.id, text: t.text })), teams: kinmuDay_(todayJst_()).teams, holidays: HOLIDAYS, today: todayJst_() }; } },
+  rotaSave: { role: 'sysadmin', run: (me, p) => withLock_(() => {
+    const r = rotaClean_(p.rota || {}, boardCfg_());
+    docPut_('rota', r);
+    SpreadsheetApp.flush();   // 書き込みを済ませてからキャッシュを消す
+    CacheService.getScriptCache().remove('rota');
+    boardTouch_();
+    log_(me, '配置表の予定表', '週' + Object.keys(r.week).length + '・日' + Object.keys(r.day).length);
+    return r;
+  }) },
+
   // この日の配置を、出勤の人の「いつもの場所」として覚える（はじめに全員をホワイトボードどおりに置いてから使う）
   boardSetBase: { role: 'sysadmin', run: (me, p) => withLock_(() => {
     const date = boardDate_(p.date), cfg = boardCfg_(), view = boardBuild_(date, cfg, boardRow_(date).data);
     if (view.rest) throw new Error('土日祝の配置は「いつもの場所」にできません。平日の配置表を開いてください。');
     let n = 0;
     view.people.forEach(x => {
-      if (x.kind !== 'work' || x.place === x.auto || !cfg.places.some(q => q.id === x.place)) return;
+      if (x.kind !== 'work' || x.fix || x.place === x.auto || !cfg.places.some(q => q.id === x.place)) return;
       const c = cfg.people[x.name] = Object.assign({}, cfg.people[x.name]);
       const wd = Object.assign({}, c.wd), dw = String(dowOf_(date));
       if (wd[dw]) { wd[dw] = x.place; c.wd = wd; } else c.base = x.place;   // 曜日ごとの場所がある人は、その曜日を直す
@@ -466,8 +478,54 @@ function boardUp2_(old) {
   c.places = P; c.v = 2;
   return c;
 }
+// 予定表 {people: [週ごとの表に出す名前], week: {月曜の日付: {名前: 場所id}}, cols: [{id, title, to: 場所id か tag:札id}], day: {日付: {列id: 名前}}}
+function rota_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('rota');
+  if (hit) return JSON.parse(hit);
+  const r = docGet_('rota') || { people: [], week: {}, cols: [], day: {} };
+  try { cache.put('rota', JSON.stringify(r), SESSION_SECONDS); } catch (e) { /* 大きすぎるときは毎回シートから読む */ }
+  return r;
+}
+function rotaClean_(r, cfg) {
+  const str = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n), ids = new Set(cfg.places.map(p => p.id)), tags = new Set(cfg.tags.map(t => 'tag:' + t.id));
+  const okDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && daysBetween_(d, todayJst_()) < 400;   // 1年より前の予定は消す
+  const people = (Array.isArray(r.people) ? r.people : []).map(n => str(n, 30)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 60);
+  const cols = (Array.isArray(r.cols) ? r.cols : []).slice(0, 12).map(c => ({ id: str(c.id, 16), title: str(c.title, 30), to: str(c.to, 20) }));
+  cols.forEach(c => {
+    if (!/^[A-Za-z0-9]{1,16}$/.test(c.id) || !c.title) throw new Error('日ごとの担当の列に、名前を入れてください。');
+    if (!ids.has(c.to) && !tags.has(c.to)) throw new Error('日ごとの担当の「' + c.title + '」で、置く場所か付ける札を選んでください。');
+  });
+  if (new Set(cols.map(c => c.id)).size !== cols.length) throw new Error('同じ番号の列があります。予定表を開き直してください。');
+  const week = {}, day = {};
+  Object.keys(r.week || {}).filter(d => okDate(d) && dowOf_(d) === 1).forEach(d => {
+    const o = {};
+    people.forEach(n => { const v = has_(r.week[d] || {}, n) ? str(r.week[d][n], 16) : ''; if (ids.has(v)) o[n] = v; });
+    if (Object.keys(o).length) week[d] = o;
+  });
+  Object.keys(r.day || {}).filter(okDate).forEach(d => {
+    const o = {};
+    cols.forEach(c => { const v = str((r.day[d] || {})[c.id], 30); if (v) o[c.id] = v; });
+    if (Object.keys(o).length) day[d] = o;
+  });
+  return { people: people, week: week, cols: cols, day: day };
+}
+// その日の予定 {place: {名前: 場所id}, tags: {札id: 名前}, list: [日ごとの担当の {place, name}]}。日ごとの担当は、週ごとのローテーションより先に使う
+function rotaOf_(date, ids) {
+  const r = rota_(), o = { place: {}, tags: {}, list: [] }, wk = (r.week || {})[addDays_(date, -((dowOf_(date) + 6) % 7))] || {}, dy = (r.day || {})[date] || {};
+  Object.keys(wk).forEach(n => { if (ids.has(wk[n])) o.place[n] = wk[n]; });
+  const set = {};
+  (r.cols || []).forEach(c => {
+    const n = dy[c.id];
+    if (!n) return;
+    if (c.to.indexOf('tag:') === 0) { o.tags[c.to.slice(4)] = n; return; }
+    if (!ids.has(c.to) || has_(set, n)) return;   // 同じ人が2つの場所に入っていたら、左の列の場所
+    set[n] = 1; o.place[n] = c.to; o.list.push({ place: c.to, name: n });
+  });
+  return o;
+}
 function boardPutCfg_(cfg) {
   docPut_('board', cfg);
+  SpreadsheetApp.flush();   // 書き込みを済ませてからキャッシュを消す
   CacheService.getScriptCache().remove('cfg5');
   boardTouch_();
 }
@@ -497,10 +555,11 @@ function boardBuild_(date, cfg, b) {
   const day = kinmuDay_(date), rest = day.rest, dw = String(dowOf_(date)), ids = new Set(cfg.places.map(x => x.id));
   const central = (cfg.places.find(x => x.area === 'disp') || cfg.places.find(x => x.area === 'central') || {}).id || 'x_none';
   const pos = b.pos || {}, memo = b.memo || {}, tset = b.tags || {}, people = [], seen = {};
-  // 札（NSTなど）を付ける人: その日に付けた人、なければ曜日ごとの担当。場所の決まった札（ミキシング電話番）は、付けた人の置き場所も決める
+  const rota = rest ? { place: {}, tags: {}, list: [] } : rotaOf_(date, ids);
+  // 札（NSTなど）を付ける人: その日に付けた人、なければ予定表の担当、なければ曜日ごとの担当。場所の決まった札（ミキシング電話番）は、付けた人の置き場所も決める
   const owner = {}, tagAt = {};
   cfg.tags.forEach(t => {
-    const n = owner[t.id] = has_(tset, t.id) ? tset[t.id] : rest ? '' : (t.wd || {})[dw] || '';
+    const n = owner[t.id] = has_(tset, t.id) ? tset[t.id] : rest ? '' : (has_(rota.tags, t.id) ? rota.tags[t.id] : (t.wd || {})[dw] || '');
     if (n && t.place && ids.has(t.place) && !has_(tagAt, n)) tagAt[n] = t.place;
   });
   day.teams.forEach(t => (t[1] || []).forEach(name => {
@@ -508,13 +567,14 @@ function boardBuild_(date, cfg, b) {
     seen[name] = 1;
     const mk = day.marks[name] || '', pc = cfg.people[name] || {};
     const leaveTo = day.leaves[name] || '';   // 長期休暇の最後の日
-    const kind = leaveTo ? 'x_etc' : boardKind_(mk, rest), tp = kind === 'work' && has_(tagAt, name) ? tagAt[name] : '';
+    const kind = leaveTo ? 'x_etc' : boardKind_(mk, rest), 
+      tp = kind !== 'work' ? '' : has_(tagAt, name) ? tagAt[name] : has_(rota.place, name) ? rota.place[name] : '';   // 札・予定表で決まる場所
     const usual = (pc.wd || {})[dw] || pc.base || '';
     // 土日祝の日直は、いつもの場所ではなくセントラル（調剤製剤課のはじめの場所）に置く
     const auto = kind !== 'work' ? kind : tp ? tp : rest ? central : ids.has(usual) || usual === 'x_etc' ? usual : 'x_none';
     const m = pos[name], ok = m && m.k === kind && (ids.has(m.p) || has_(BOARD_AUTO, m.p));
     const place = ok ? m.p : auto, atWork = ids.has(place) || place === 'x_none' || (place === 'x_etc' && kind === 'work');
-    const o = { name: name, team: String(t[0]), kind: kind, auto: auto, place: place, tagAt: tp, atWork: atWork, moved: place !== auto, memo: memo[name] || '',
+    const o = { name: name, team: String(t[0]), kind: kind, auto: auto, place: place, fix: !!tp, atWork: atWork, moved: place !== auto, memo: memo[name] || '',
       color: pc.color || 'white', phone: pc.phone || '', hours: pc.hours || '', duty: mk === '○' ? '日直' : mk === '残' ? '残り当番' : '', off: '', until: '', diff: '' };
     const h = parseHourly_(mk);
     if (h && !leaveTo) o.off = fmtClock_(h.from) + '〜' + fmtClock_(h.to) + ' 休み';
@@ -527,7 +587,9 @@ function boardBuild_(date, cfg, b) {
     const n = owner[t.id], x = people.find(q => q.name === n), here = x && x.atWork;
     return { id: t.id, text: t.text, place: ids.has(t.place) ? t.place : '', name: here ? n : '', away: x && !here ? n : '' };
   });
-  return { day: day, rest: rest, people: people, tags: tags };
+  // 予定表の日ごとの担当が休みのとき（場所の中に「○○さん不在」と出す）
+  const away = rota.list.filter(a => { const x = people.find(q => q.name === a.name); return x && !x.atWork; });
+  return { day: day, rest: rest, people: people, tags: tags, away: away };
 }
 function boardView_(me, date) {
   const own = boardStamp_();   // 読む前の印を返す（読んでいる間に変わったら、次の確認で読み直す）
@@ -535,7 +597,7 @@ function boardView_(me, date) {
   return { stamp: own + '.' + v.day.ver, readAt: v.day.readAt, date: date, today: today, dow: dowOf_(date), rest: v.rest, holiday: v.day.holiday,
     schedule: v.day.label ? { label: v.day.label, provisional: v.day.provisional } : null,
     canEdit: date >= today && boardCanEdit_(me, cfg), canSetup: hasRole_(me, 'sysadmin'),
-    areas: BOARD_AREAS, auto: BOARD_AUTO, places: cfg.places, people: v.people, tags: v.tags, cover: row.data.cover || {},
+    areas: BOARD_AREAS, auto: BOARD_AUTO, places: cfg.places, people: v.people, tags: v.tags, away: v.away, cover: row.data.cover || {},
     notes: (boardRow_('notes').data.list || []).filter(n => n.from <= date && date <= n.to),
     updatedAt: row.row.updatedAt || '', by: row.row.by || '' };
 }
