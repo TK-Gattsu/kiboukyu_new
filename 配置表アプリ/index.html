@@ -301,7 +301,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
           <li><b>空いた病棟の兼任</b>：平日に人のいない病棟には、同じフロアの出勤の人が自動で兼任に入ります（「兼 ○○」と「自動」）。7Aは3階の人と組み、NICUは4Aの人が兼任します（4Aも空いた日は、4Aを兼任する人）。変えるときは、そこを押して、下に出る名前から選びます。ほかの場所の人を選ぶことも、空きのままにすることもできます。組む相手に出勤の人がいないときは、赤い「空き」になるので、押して選んでください。兼任の人の名前の下には「兼 5C」のように出ます。</li>
           <li><b>枠</b>：薬事管理課と調剤製剤課（調剤室・注射管理室・ミキシング）が「セントラル」、NST・緩和・感染が「チーム医療」です。支援センターは「周術期薬剤管理課」の枠の中にあります。</li>
           <li><b>付箋</b>：「＋ 付箋」で、全員への連絡をはれます。何日まではっておくかを選べます。</li>
-          <li>「前の平日の配置を写す」を押すと、前の平日の置き場所を、今日出勤の人に写します。「この日を勤務表どおりに戻す」は、その日に動かした分・書き込み・札をすべて取り消します。</li>
+          <li>「前の平日の配置を写す」を押すと、前の平日の置き場所を、今日出勤の人に写します。「この日を勤務表どおりに戻す」は、その日に動かした分・書き込み・札をすべて取り消します。どちらも、反映されるまで少し時間がかかります。「…しています」の表示が消えるまで、そのままお待ちください。</li>
           <li>配置表で動かしても<b>勤務表は変わりません</b>。急な休みなどは、<b>勤務管理アプリ</b>の「勤務変更・追加の申請」から出してください（承認されると、配置表も自動で変わります）。勤務表と合わないところに置くと、赤い字で「勤務表では○○」と出ます。</li>
           <li>「大きく表示」で、壁のモニターなどに合わせた全面の表示になります。過ぎた日は見るだけです。</li>
         </ul>
@@ -352,7 +352,8 @@ function storeSet(k, v) { try { if (v === null) sessionStorage.removeItem(k); el
 
 // 処理中の表示。裏で自動的に行うもの（動かした分の保存・変わったかの確認）は覆わず、上の細い線だけ出す
 const BUSY_QUIET = { boardPoll: 1, boardDo: 1 };
-const BUSY_LABEL = { login: 'ログインしています', logout: 'ログアウトしています', boardCfgSave: '保存しています', rotaSave: '保存しています', rotaSheet: '保存しています', boardSetBase: '覚えています' };
+const BUSY_LABEL = { login: 'ログインしています', logout: 'ログアウトしています', boardCfgSave: '保存しています', rotaSave: '保存しています', rotaSheet: '保存しています', boardSetBase: '覚えています',
+  resetAll: '勤務表どおりに戻しています', copyPrev: '前の平日の配置を写しています' };
 let BUSY_N = 0, BUSY_T1 = null, BUSY_T2 = null, BUSY_OFF_AT = 0;
 function busyOn(name) {
   document.getElementById('busy').style.display = 'block';
@@ -466,7 +467,9 @@ function boardDo(op, p, local) {
   if (local) local();
   BD_WAIT++;
   renderBoard();
-  BD_Q = BD_Q.then(async () => {
+  // 先に画面を変えられない操作（その日を全部戻す・前の平日を写す）は、反映されるまで画面を覆って待ってもらう
+  const covered = local ? false : busyOn(op);
+  BD_Q = BD_Q.then(async () => { try {
     let r = null, err = null;
     try { r = await call('boardDo', Object.assign({ op: op, date: date }, p)); } catch (e) { err = e; }
     BD_WAIT--;
@@ -475,7 +478,7 @@ function boardDo(op, p, local) {
       boardMsg('反映できませんでした：' + err.message);
       if (!BD_WAIT) { try { BD = await call('boardView', { date: date }); } catch (e) {} if (CUR_VIEW === 'board' && BD) renderBoard(); }
     } else if (!BD_WAIT) { BD = r; if (!BD_DRAG) renderBoard(); }
-  });
+  } finally { if (covered) busyOff(true); } });
 }
 function boardGo(date) {
   BD_DATE = !date || (BD && date === BD.today) ? '' : date;
