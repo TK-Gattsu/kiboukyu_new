@@ -200,7 +200,7 @@ const ACTIONS = {
       const x = who(p.name), to = String(p.to || '');
       if (!cfg.places.some(q => q.id === to) && (!has_(BOARD_AUTO, to) || to === 'x_none')) throw new Error('その場所には置けません。画面を開き直してください。');
       // k＝動かしたときの勤務表の欄。あとで勤務表が変わったら（急な休みなど）、動かした分は使わず勤務表に合わせる
-      if (to === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: to, k: x.kind };
+      if (to === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: to, k: x.kind, at: new Date().toISOString(), by: me.name };
     } else if (p.op === 'memo') {
       const x = who(p.name), t = String(p.text || '').trim().slice(0, 60);
       if (t) b.memo[x.name] = t; else delete b.memo[x.name];
@@ -236,7 +236,7 @@ const ACTIONS = {
         if (x.kind !== 'work' || !y || !isWork(y.place)) return;
         // 札・予定表で場所が決まった人は写さない。「注射」の人は、前の平日も「注射」で、どちらに決めたかだけを写す
         if (x.auto === 'x_chu' ? y.auto !== 'x_chu' || chu.indexOf(y.place) < 0 : x.fix || y.fix) return;
-        if (y.place === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: y.place, k: x.kind };
+        if (y.place === x.auto) delete b.pos[x.name]; else b.pos[x.name] = { p: y.place, k: x.kind, at: new Date().toISOString(), by: me.name, c: 1 };   // c＝前の平日から写した
       });
     } else throw new Error('不明な操作です。');
     boardPutRow_(row, b, me);
@@ -600,14 +600,14 @@ function rotaClean_(r, cfg, old, admin) {
 }
 // その日の予定 {place: {名前: 場所id}, tags: {札id: 名前}, list: [日ごとの担当の {place, name}]}。日ごとの表は、週ごとの表より先に使う
 function rotaOf_(date, ids) {
-  const sheets = rota_().sheets, mon = addDays_(date, -((dowOf_(date) + 6) % 7)), o = { place: {}, tags: {}, list: [] }, set = {};
-  sheets.filter(x => x.kind === 'week').forEach(x => { const wk = x.week[mon] || {}; Object.keys(wk).forEach(n => { if (ids.has(wk[n]) && !has_(o.place, n)) o.place[n] = wk[n]; }); });
+  const sheets = rota_().sheets, mon = addDays_(date, -((dowOf_(date) + 6) % 7)), o = { place: {}, tags: {}, list: [], from: {} }, set = {};   // from＝どの表で決まったか
+  sheets.filter(x => x.kind === 'week').forEach(x => { const wk = x.week[mon] || {}; Object.keys(wk).forEach(n => { if (ids.has(wk[n]) && !has_(o.place, n)) { o.place[n] = wk[n]; o.from[n] = x.title; } }); });
   sheets.filter(x => x.kind === 'day').forEach(x => { const dy = x.day[date] || {}; x.cols.forEach(c => {
     const n = dy[c.id];
     if (!n) return;
     if (c.to.indexOf('tag:') === 0) { if (!has_(o.tags, c.to.slice(4))) o.tags[c.to.slice(4)] = n; return; }
     if (!ids.has(c.to) || has_(set, n)) return;   // 同じ人が2つの場所に入っていたら、先の表・左の列の場所
-    set[n] = 1; o.place[n] = c.to; o.list.push({ place: c.to, name: n });
+    set[n] = 1; o.place[n] = c.to; o.from[n] = x.title; o.list.push({ place: c.to, name: n });
   }); });
   return o;
 }
@@ -647,10 +647,10 @@ function boardBuild_(date, cfg, b) {
   const pos = b.pos || {}, memo = b.memo || {}, tset = b.tags || {}, people = [], seen = {};
   const rota = rest ? { place: {}, tags: {}, list: [] } : rotaOf_(date, ids);
   // 札（NSTなど）を付ける人: その日に付けた人、なければ予定表の担当、なければ曜日ごとの担当。場所の決まった札（ミキシング電話番）は、付けた人の置き場所も決める
-  const owner = {}, tagAt = {};
+  const owner = {}, tagAt = {}, tagBy = {};
   cfg.tags.forEach(t => {
     const n = owner[t.id] = has_(tset, t.id) ? tset[t.id] : rest ? '' : (has_(rota.tags, t.id) ? rota.tags[t.id] : (t.wd || {})[dw] || '');
-    if (n && t.place && ids.has(t.place) && !has_(tagAt, n)) tagAt[n] = t.place;
+    if (n && t.place && ids.has(t.place) && !has_(tagAt, n)) { tagAt[n] = t.place; tagBy[n] = t.text; }
   });
   day.teams.forEach(t => (t[1] || []).forEach(name => {
     if (seen[name]) return;
@@ -662,9 +662,11 @@ function boardBuild_(date, cfg, b) {
     const usual = (pc.wd || {})[dw] || pc.base || '';
     // 土日祝の日直は、いつもの場所ではなくセントラル（調剤製剤課のはじめの場所）に置く
     const auto = kind !== 'work' ? kind : tp ? tp : rest ? central : ids.has(usual) || usual === 'x_etc' ? usual : 'x_none';
+    // src＝auto の場所に決まった理由（名前を押したときに画面が出す）
+    const src = kind !== 'work' ? { t: 'kinmu' } : has_(tagAt, name) ? { t: 'tag', n: tagBy[name] } : tp ? { t: 'rota', n: rota.from[name] } : rest ? { t: 'rest' } : auto === 'x_none' ? { t: 'none' } : { t: (pc.wd || {})[dw] ? 'wd' : 'base' };
     const m = pos[name], ok = m && m.k === kind && (ids.has(m.p) || has_(BOARD_AUTO, m.p));
     const place = ok ? m.p : auto, atWork = ids.has(place) || place === 'x_none' || place === 'x_chu' || (place === 'x_etc' && kind === 'work');
-    const o = { name: name, team: String(t[0]), kind: kind, auto: auto, place: place, fix: !!tp, atWork: atWork, moved: place !== auto, memo: memo[name] || '',
+    const o = { name: name, team: String(t[0]), kind: kind, auto: auto, src: src, mv: ok && place !== auto ? { at: m.at || '', by: m.by || '', c: m.c ? 1 : 0 } : null, place: place, fix: !!tp, atWork: atWork, moved: place !== auto, memo: memo[name] || '',
       color: pc.color || 'white', phone: pc.phone || '', hours: pc.hours || '', duty: mk === '○' ? '日直' : mk === '残' ? '残り当番' : '', off: '', until: '', diff: '' };
     const h = parseHourly_(mk);
     if (h && !leaveTo) o.off = fmtClock_(h.from) + '〜' + fmtClock_(h.to) + ' 休み';

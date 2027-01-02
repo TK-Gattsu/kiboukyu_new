@@ -170,6 +170,8 @@ table.rt td.none { background: #F4F4F4; color: #999; }
 .bd-note button { border: none; background: none; color: #4A6670; cursor: pointer; font-size: 11px; text-decoration: underline; padding: 0; margin-left: 6px; font-family: inherit; }
 #bd-panel { position: fixed; left: 0; right: 0; bottom: 0; background: white; border-top: 3px solid var(--orange); box-shadow: 0 -3px 12px rgba(0,0,0,.2); padding: 10px 14px; z-index: 60; display: none; }
 #bd-panel .in { max-width: 1000px; margin: 0 auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+#bd-panel .why { flex-basis: 100%; color: #555; }
+#bd-panel .why.mv { color: #8A5200; font-weight: bold; }
 #bd-panel input { width: auto; flex: 1; min-width: 160px; max-width: 340px; font-size: 15px; padding: 6px 8px; }
 #bd-ghost { position: fixed; pointer-events: none; z-index: 400; opacity: .9; font-size: clamp(12px, 1.05vw, 26px); transform: translate(-50%, -60%) rotate(-3deg); }
 #bd-msg { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); background: var(--red); color: white; font-weight: bold; padding: 8px 16px; border-radius: 6px; z-index: 250; display: none; max-width: 90vw; }
@@ -291,6 +293,7 @@ table.bs tr.team td { background: #EEF2F6; font-weight: bold; }
           <li>その日にだれがどこにいるかをホワイトボードと同じ並びで見られます。前の日・次の日は上の「◀」「▶」や日付で切り替えます。</li>
           <li>出勤・明け・入り・代休・有休等・出張・産休・育休などの欄は、<b>勤務表（確定版と、承認された勤務変更）から自動で</b>入ります。出勤の人は、決めてある「いつもの場所」に置かれます。残り当番と時間休も名前の下に出ます。勤務管理アプリでの変更は、2分ほどで反映されます（すぐに見たいときは「<b>勤務表を読み直す</b>」）。</li>
           <li><b>動かす</b>：名前をつかんで置きたい場所へ動かします。スマホでは、名前を押してから、置きたい場所を押します。ほかの人が開いている画面にも、20秒ほどで反映されます。</li>
+          <li><b>その場所にいる理由</b>：名前を押すと、下の欄に「予定表「○○」で決まっています」「予定表「○○」では「ミキシング」です。この日に動かしてあります（日時と、動かした人）」のように出ます。動かした分をやめるときは「この人を勤務表どおりに戻す」を押します（書き込みも消えます）。</li>
           <li><b>書き込む</b>：名前を押すと下に欄が出ます。「16:30〜 ミキシング」「AM健診」などを入れて「書く」を押すと、名前の下に出ます（その日だけ）。</li>
           <li><b>札（NST・ICTなど）</b>：札をつかんで名前の上に置くか、札を押してから名前を押します。外すときは、札の置き場（病棟の下。ミキシング電話番は「ミキシング」の枠）に戻します。担当の人が休みになると、札は置き場に戻り「○○さん不在」と出ます。</li>
           <li><b>ミキシング電話番</b>：この札を付けた人は、「ミキシング」に置かれます。だれにも付いていない間、札は「ミキシング」の中にあります。</li>
@@ -643,6 +646,14 @@ function boardFit() {
 }
 window.addEventListener('resize', () => { if (CUR_VIEW === 'board' && BD) boardFit(); });
 // 選んでいる名前・札の操作の欄（画面の下）
+// その場所にいる理由。src＝決まり方、mv＝この日に動かした記録（前の版で動かした分は、日時と名前がない）
+function boardWhy(x) {
+  const s = x.src || {}, at = '「' + boardPlaceName(x.auto) + '」', none = s.t === 'none';
+  const by = s.t === 'kinmu' ? '勤務表' : s.t === 'tag' ? '札「' + s.n + '」' : s.t === 'rota' ? '予定表「' + s.n + '」' : s.t === 'wd' ? '設定の、この曜日の場所' : s.t === 'base' ? '設定の「いつもの場所」' : '';
+  if (!x.moved) return none ? 'いつもの場所も予定表も決まっていません。' : s.t === 'rest' ? '土日祝の当番の人は、' + at + 'に置かれます。' : by ? by + 'で決まっています。' : '';
+  const m = x.mv || {}, who = m.at || m.by ? '（' + [m.at ? fmtDateTime(m.at).slice(5) : '', m.by ? m.by + 'さん' : ''].filter(Boolean).join(' ') + '）' : '';
+  return (none ? 'いつもの場所も予定表も決まっていません。' : s.t === 'rest' ? '土日祝の当番の人は、ふつう' + at + 'です。' : by ? by + 'では' + at + 'です。' : '') + (m.c ? 'この日に、前の平日の配置から写してあります' : 'この日に動かしてあります') + who + '。';
+}
 function renderBoardPanel(typing) {
   const el = document.getElementById('bd-panel');
   if (BD_SEL) BD_NOTE = false;
@@ -654,6 +665,7 @@ function renderBoardPanel(typing) {
   const close = '<button class="btn btn-gray btn-sm" data-c="close" style="margin-left:auto;">閉じる</button>';
   el.innerHTML = '<div class="in">' + (x
     ? '<b style="font-size:16px;">' + esc(x.name) + '</b><span>置きたい場所を押すと動きます（今は「' + esc(boardPlaceName(x.place)) + '」）</span>' +
+      '<span class="why' + (x.moved ? ' mv' : '') + '">' + esc(boardWhy(x)) + '</span>' +
       '<input type="text" id="bd-memo" maxlength="60" data-for="' + esc(x.name) + '" placeholder="例：16:30〜 ミキシング" aria-label="書き込み" value="' + esc(typing && typing.n === x.name ? typing.v : x.memo) + '">' +
       '<button class="btn btn-green btn-sm" data-c="memo">書く</button>' +
       (x.moved || x.memo ? '<button class="btn btn-gray btn-sm" data-c="reset">この人を勤務表どおりに戻す</button>' : '')
